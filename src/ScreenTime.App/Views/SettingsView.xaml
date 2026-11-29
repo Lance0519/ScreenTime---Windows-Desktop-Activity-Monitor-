@@ -1,0 +1,124 @@
+<UserControl x:Class="ScreenTime.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,12">
+        <StackPanel MaxWidth="920" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Visibility="{Binding StatusMessage, Converter={StaticResource NonEmptyStrToVis}}"
+                       Foreground="{DynamicResource AccentEmeraldBrush}" FontSize="13" FontWeight="Medium" Margin="4,0,0,12" />
+
+            <!-- Tracking & Behavior -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Activity Tracking &amp; Behavior" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="All tracking stays 100% local on this computer. No keystrokes or mouse content are ever recorded."
+                               FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,18" />
+
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Idle Detection Threshold (minutes)" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Stops counting active screen time after this period of keyboard/mouse inactivity (default: 5 minutes)."
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Slider Minimum="1" Maximum="30" Value="{Binding IdleThresholdMinutes}"
+                                    Style="{StaticResource ModernSliderStyle}"
+                                    Width="170" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding IdleThresholdMinutes, StringFormat='{}{0} min'}"
+                                       FontWeight="Bold" FontSize="14" Width="58" TextAlignment="Right"
+                                       Foreground="{DynamicResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox Content="Start ScreenTime automatically when Windows starts (minimized to tray)"
+                              IsChecked="{Binding StartWithWindows}"
+                              Style="{StaticResource ModernCheckBoxStyle}" Margin="0,6" />
+                    <CheckBox Content="Minimize to system tray when closing the window (keeps tracking in background)"
+                              IsChecked="{Binding MinimizeToTray}"
+                              Style="{StaticResource ModernCheckBoxStyle}" Margin="0,6" />
+                    <CheckBox Content="Show Windows notifications when approaching or reaching screen time goals"
+                              IsChecked="{Binding EnableNotifications}"
+                              Style="{StaticResource ModernCheckBoxStyle}" Margin="0,6" />
+                    <CheckBox Content="Use Dark Theme (toggle off for Light Theme)"
+                              IsChecked="{Binding IsDarkTheme}"
+                              Style="{StaticResource ModernCheckBoxStyle}" Margin="0,6,0,18" />
+
+                    <Button Content="Save Settings" Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalAlignment="Left" Command="{Binding SaveSettingsCommand}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Excluded Applications -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Excluded Processes" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="System shell, lock screen, and Windows UI hosts are ignored automatically. Every other desktop, UWP, and elevated foreground app is recorded unless excluded below."
+                               FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,14" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <TextBox Text="{Binding NewExcludedExe, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource ModernTextBoxStyle}" Width="260" Margin="0,0,10,0" />
+                        <Button Content="Add Executable (e.g. app.exe)" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding AddExclusionCommand}" Height="36" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding CustomExclusions}" Margin="0,0,0,10">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,8,8">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" VerticalAlignment="Center" />
+                                        <Button Content="✕" Background="Transparent" BorderThickness="0"
+                                                Foreground="{DynamicResource AccentRoseBrush}" Margin="8,0,0,0" Cursor="Hand"
+                                                Command="{Binding DataContext.RemoveExclusionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Built-in ignored system shell processes:" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,2" />
+                    <TextBlock Text="{Binding BuiltInExclusionsSummary}" FontSize="11.5"
+                               Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Local Storage & Data Management -->
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Local SQLite Database" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="Your activity database is stored offline on your PC:" FontSize="12.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8" />
+
+                    <Border Background="{DynamicResource BgInputBrush}" CornerRadius="8" Padding="12,9" Margin="0,0,0,14">
+                        <TextBlock Text="{Binding DatabasePath}" FontFamily="Consolas" FontSize="12.5"
+                                   Foreground="{DynamicResource AccentPrimaryBrush}" TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Open Data Folder" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding OpenDataFolderCommand}" Margin="0,0,12,0" />
+                        <Button Content="Clear All Tracking History" Style="{StaticResource DangerButtonStyle}"
+                                Command="{Binding ClearAllDataCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,48 @@
+name: Build & Test (Windows x64)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore ScreenTime.slnx
+
+      - name: Build solution (Release)
+        run: dotnet build ScreenTime.slnx --configuration Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test ScreenTime.slnx --configuration Release --no-build --verbosity normal
+
+      - name: Publish self-contained win-x64 release
+        run: |
+          dotnet publish src/ScreenTime.App/ScreenTime.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishReadyToRun=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o dist/publish/win-x64
+
+      - name: Upload Windows x64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTime-win-x64
+          path: dist/publish/win-x64
+          retention-days: 14
