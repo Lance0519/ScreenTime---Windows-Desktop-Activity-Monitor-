@@ -11,6 +11,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <conv:HexToBrushConverter x:Key="HexToBrush" />
+            <conv:InverseBoolConverter x:Key="InvBoolConverter" />
             <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
             <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
             <conv:NonEmptyStringToVisibilityConverter x:Key="NonEmptyStrToVis" />

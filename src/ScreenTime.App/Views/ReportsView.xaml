@@ -1,7 +1,8 @@
 <UserControl x:Class="ScreenTime.App.Views.ReportsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             Style="{StaticResource AnimatedPageStyle}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,12">
         <StackPanel>
             <!-- Period Bar with Segmented Pill Switcher -->
@@ -28,11 +29,18 @@
                         </Border>
 
                         <Button Content="◀" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
+                                ToolTip="Previous period"
                                 Command="{Binding ShiftPeriodCommand}" CommandParameter="-1" />
                         <TextBlock Text="{Binding PeriodRangeLabel}" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="14,0" />
                         <Button Content="▶" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
+                                ToolTip="Next period"
+                                IsEnabled="{Binding IsViewingCurrentPeriod, Converter={StaticResource InvBoolConverter}}"
                                 Command="{Binding ShiftPeriodCommand}" CommandParameter="1" />
+                        <Button Content="Current" Style="{StaticResource PrimaryButtonStyle}"
+                                Padding="12,5" Margin="10,0,0,0"
+                                Visibility="{Binding IsViewingCurrentPeriod, Converter={StaticResource InvBoolToVis}}"
+                                Command="{Binding JumpToCurrentCommand}" />
                     </StackPanel>
                 </DockPanel>
             </Border>

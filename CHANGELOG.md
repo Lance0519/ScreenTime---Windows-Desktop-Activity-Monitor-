@@ -2,6 +2,14 @@
 
 All notable changes to ScreenTime are listed here.
 
+## [1.2.0] - 2026-11-29
+
+### Added
+- Day navigation bar (`◀` / `▶` / `Back to Today`) and prior-day delta comparison directly on the Dashboard.
+- Centered active-time readout inside the Application Breakdown donut chart, paired with a percentage-share legend and per-theme series palettes.
+- Quick-pick duration preset chips (`4h`, `6h`, `8h`, `10h` and `30m`, `1h`, `2h`, `3h`) and inline Pause/Enable toggles on per-app limits in Goals.
+- Floating toast notifications, smooth page entrance transitions, responsive KPI column reflow, and keyboard shortcuts (`Ctrl+1..5`, `F5`/`Ctrl+R`, `Ctrl+P`, `Ctrl+F`, `Esc`).
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

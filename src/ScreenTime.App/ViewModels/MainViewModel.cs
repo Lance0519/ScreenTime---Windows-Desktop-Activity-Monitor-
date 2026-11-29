@@ -15,6 +15,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly ActivityTrackingEngine _engine;
     private readonly DispatcherTimer _uiRefreshTimer;
     private readonly DispatcherTimer _statusClockTimer;
+    private readonly DispatcherTimer _toastTimer;
     private bool _isUiVisible = true;
     private bool _disposed;
 
@@ -23,6 +24,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _pageTitle = "Dashboard";
     [ObservableProperty] private string _pageSubtitle = DateTime.Now.ToString("dddd, MMMM d, yyyy");
     [ObservableProperty] private ThemeDefinition _selectedTheme = ThemeManager.Current;
+
+    // Non-intrusive floating toast feedback
+    [ObservableProperty] private string _toastMessage = string.Empty;
+    [ObservableProperty] private bool _isToastVisible;
 
     public IReadOnlyList<ThemeDefinition> AvailableThemes => ThemeManager.AvailableThemes;
 
@@ -52,6 +57,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _repository = repository;
         _engine = engine;
 
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.2) };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            IsToastVisible = false;
+        };
+
         Dashboard = new DashboardViewModel(
             repository,
             analytics,
@@ -65,9 +77,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             onSetLimitForApp: OpenGoalForApp,
             onAppExcluded: OnAppExcludedFromHistory);
 
-        Reports = new ReportsViewModel(repository, analytics, exportService);
-        Goals = new GoalsViewModel(repository, goalService);
-        Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied);
+        Reports = new ReportsViewModel(repository, analytics, exportService, ShowToast);
+        Goals = new GoalsViewModel(repository, goalService, ShowToast);
+        Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied, ShowToast);
 
         SyncSelectedTheme();
 
@@ -87,6 +99,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         UpdateLiveStatus(_engine.GetStatusSnapshot());
     }
 
+    public void ShowToast(string message)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(message)) return;
+        ToastMessage = message;
+        IsToastVisible = true;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
     public void SetUiVisible(bool isVisible)
     {
         if (_disposed || _isUiVisible == isVisible) return;
@@ -103,6 +124,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             _uiRefreshTimer.Stop();
             _statusClockTimer.Stop();
+            _toastTimer.Stop();
+            IsToastVisible = false;
         }
     }
 
@@ -128,7 +151,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             1 => "Explore per-application history, search, sort, and compare days",
             2 => "Daily, weekly, and monthly summaries with system session logs",
             3 => "Personal daily screen time targets and per-app limits",
-            4 => "Tracking behavior, startup, exclusions, and local storage",
+            4 => "Themes, tracking behavior, startup, exclusions, and local storage",
             _ => string.Empty
         };
 
@@ -170,7 +193,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _repository.SaveSettings(s);
         ThemeManager.ApplyTheme(value.Key);
         Settings.SyncSelectedTheme(value.Key);
+        UpdateLiveStatus(_engine.GetStatusSnapshot());
         RefreshVisibleTab();
+        ShowToast($"Theme set to {value.DisplayName}");
     }
 
     [RelayCommand]
@@ -178,6 +203,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         RefreshVisibleTab();
         UpdateLiveStatus(_engine.GetStatusSnapshot());
+        ShowToast("Refreshed");
     }
 
     [RelayCommand]
@@ -186,10 +212,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_engine.CurrentState == TrackingState.Paused)
         {
             _engine.Resume();
+            ShowToast("Tracking resumed");
         }
         else
         {
             _engine.Pause();
+            ShowToast("Tracking paused");
         }
         UpdateLiveStatus(_engine.GetStatusSnapshot());
     }
@@ -215,6 +243,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _engine.ApplySettings(_repository.LoadSettings());
         RefreshVisibleTab();
+        ShowToast("Application excluded from tracking");
     }
 
     private void RefreshVisibleTab()
@@ -235,6 +264,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void OnSettingsApplied()
     {
         SyncSelectedTheme();
+        UpdateLiveStatus(_engine.GetStatusSnapshot());
         RefreshVisibleTab();
     }
 
@@ -260,6 +290,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void UpdateLiveStatus(TrackingStatusSnapshot snap)
     {
+        var theme = ThemeManager.Current;
         IsPaused = snap.State == TrackingState.Paused;
         PauseResumeLabel = IsPaused ? "Resume Tracking" : "Pause Tracking";
 
@@ -267,35 +298,35 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             case TrackingState.Active:
                 TrackingStatusText = "Tracking Active";
-                TrackingStatusColor = "#10B981";
+                TrackingStatusColor = theme.StatusGoodHex;
                 CurrentAppLabel = snap.CurrentApplicationName ?? "Desktop";
                 CurrentSessionElapsedText = FormatStopwatch(snap.CurrentSessionElapsed);
                 break;
 
             case TrackingState.Idle:
                 TrackingStatusText = "User Idle";
-                TrackingStatusColor = "#F59E0B";
+                TrackingStatusColor = theme.StatusWarnHex;
                 CurrentAppLabel = "Inactive";
                 CurrentSessionElapsedText = FormatStopwatch(snap.CurrentIdleElapsed);
                 break;
 
             case TrackingState.Locked:
                 TrackingStatusText = "Screen Locked";
-                TrackingStatusColor = "#6366F1";
+                TrackingStatusColor = theme.PreviewAccentHex;
                 CurrentAppLabel = "Paused while locked";
                 CurrentSessionElapsedText = "—";
                 break;
 
             case TrackingState.Paused:
                 TrackingStatusText = "Paused";
-                TrackingStatusColor = "#64748B";
+                TrackingStatusColor = theme.StatusMutedHex;
                 CurrentAppLabel = "Tracking paused";
                 CurrentSessionElapsedText = "—";
                 break;
 
             default:
                 TrackingStatusText = snap.State.ToString();
-                TrackingStatusColor = "#64748B";
+                TrackingStatusColor = theme.StatusMutedHex;
                 CurrentAppLabel = "Standby";
                 CurrentSessionElapsedText = "—";
                 break;
@@ -318,16 +349,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _uiRefreshTimer.Stop();
         _statusClockTimer.Stop();
+        _toastTimer.Stop();
         _engine.StatusChanged -= OnEngineStatusChanged;
         _engine.DataUpdated -= OnEngineDataUpdated;
 
-        // Release chart series, paints, and observable collections immediately for GC.
         CurrentViewModel = null;
         Dashboard.HourlySeries = [];
         Dashboard.BreakdownSeries = [];
         Dashboard.TrendSeries = [];
         Dashboard.WeeklySeries = [];
         Dashboard.TopApplications.Clear();
+        Dashboard.BreakdownLegend.Clear();
 
         AppHistory.DetailSeries = [];
         AppHistory.Applications.Clear();

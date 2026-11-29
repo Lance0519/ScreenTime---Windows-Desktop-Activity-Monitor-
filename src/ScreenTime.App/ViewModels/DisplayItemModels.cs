@@ -42,13 +42,25 @@ public sealed class GoalProgressRowVm
     public bool IsEnabled { get; init; }
     public bool IsWarning { get; init; }
     public bool IsExceeded { get; init; }
+    public bool NotifyOnWarning { get; init; } = true;
+    public bool NotifyOnExceeded { get; init; } = true;
+    public int DailyLimitMinutes { get; init; }
 
     public string UsedDisplay => AnalyticsService.FormatDuration(UsedToday);
     public string LimitDisplay => AnalyticsService.FormatDuration(Limit);
-    public string RemainingDisplay => IsExceeded ? "Limit reached" : $"{AnalyticsService.FormatDuration(Remaining)} left";
+    public string RemainingDisplay => !IsEnabled
+        ? "Paused"
+        : IsExceeded ? "Limit reached" : $"{AnalyticsService.FormatDuration(Remaining)} left";
     public string PercentDisplay => $"{PercentUsed:0}%";
-    public string StatusBadge => !IsEnabled ? "Disabled" : IsExceeded ? "Exceeded" : IsWarning ? "Near Limit" : "On Track";
-    public string BarColorHex => !IsEnabled ? "#64748B" : IsExceeded ? "#F43F5E" : IsWarning ? "#F59E0B" : "#10B981";
+    public string StatusBadge => !IsEnabled ? "Paused" : IsExceeded ? "Exceeded" : IsWarning ? "Near Limit" : "On Track";
+    public string ToggleActionLabel => IsEnabled ? "Pause" : "Enable";
+    public string BarColorHex => !IsEnabled
+        ? ThemeManager.Current.StatusMutedHex
+        : IsExceeded
+            ? ThemeManager.Current.StatusDangerHex
+            : IsWarning
+                ? ThemeManager.Current.StatusWarnHex
+                : ThemeManager.Current.StatusGoodHex;
 }
 
 public sealed class SystemSessionRowVm

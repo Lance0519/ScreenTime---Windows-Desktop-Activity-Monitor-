@@ -33,6 +33,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ActivityTrackingEngine _engine;
     private readonly WindowsStartupService _startupService;
     private readonly Action _onSettingsApplied;
+    private readonly Action<string>? _notifyToast;
 
     [ObservableProperty] private int _idleThresholdMinutes = 5;
     [ObservableProperty] private bool _startWithWindows;
@@ -51,12 +52,14 @@ public partial class SettingsViewModel : ObservableObject
         ScreenTimeRepository repository,
         ActivityTrackingEngine engine,
         WindowsStartupService startupService,
-        Action onSettingsApplied)
+        Action onSettingsApplied,
+        Action<string>? notifyToast = null)
     {
         _repository = repository;
         _engine = engine;
         _startupService = startupService;
         _onSettingsApplied = onSettingsApplied;
+        _notifyToast = notifyToast;
         DatabasePath = _repository.DatabasePath;
 
         foreach (var def in ThemeManager.AvailableThemes)
@@ -107,6 +110,7 @@ public partial class SettingsViewModel : ObservableObject
         _repository.SaveSettings(current);
 
         StatusMessage = $"Switched theme to {ThemeManager.Current.DisplayName}.";
+        _notifyToast?.Invoke($"Theme set to {ThemeManager.Current.DisplayName}");
         _onSettingsApplied();
     }
 
@@ -154,6 +158,7 @@ public partial class SettingsViewModel : ObservableObject
         ThemeManager.ApplyTheme(SelectedThemeKey);
 
         StatusMessage = $"Settings saved at {DateTime.Now:HH:mm:ss}.";
+        _notifyToast?.Invoke("Settings saved");
         _onSettingsApplied();
     }
 

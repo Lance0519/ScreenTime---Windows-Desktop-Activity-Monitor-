@@ -315,6 +315,7 @@ public partial class AppHistoryViewModel : ObservableObject
         CompareHeaderA = dayA.ToString("MMM d");
         CompareHeaderB = dayB.ToString("MMM d");
 
+        var theme = ThemeManager.Current;
         var rows = _analytics.CompareDays(dayA, dayB);
         ComparisonRows.Clear();
         foreach (var item in rows.Take(20))
@@ -325,8 +326,8 @@ public partial class AppHistoryViewModel : ObservableObject
                 ? "Same"
                 : (delta >= TimeSpan.Zero ? "+" : "-") + AnalyticsService.FormatDuration(absDelta);
             var color = absDelta.TotalSeconds < 30
-                ? "#94A3B8"
-                : delta > TimeSpan.Zero ? "#F59E0B" : "#10B981";
+                ? theme.StatusMutedHex
+                : delta > TimeSpan.Zero ? theme.StatusWarnHex : theme.StatusGoodHex;
 
             ComparisonRows.Add(new DayComparisonRowVm
             {

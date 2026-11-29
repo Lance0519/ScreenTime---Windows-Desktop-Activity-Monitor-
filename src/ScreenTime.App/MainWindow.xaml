@@ -12,6 +12,17 @@
         Background="{DynamicResource BgCanvasBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Ctrl" Key="D1" Command="{Binding NavigateCommand}" CommandParameter="0" />
+        <KeyBinding Modifiers="Ctrl" Key="D2" Command="{Binding NavigateCommand}" CommandParameter="1" />
+        <KeyBinding Modifiers="Ctrl" Key="D3" Command="{Binding NavigateCommand}" CommandParameter="2" />
+        <KeyBinding Modifiers="Ctrl" Key="D4" Command="{Binding NavigateCommand}" CommandParameter="3" />
+        <KeyBinding Modifiers="Ctrl" Key="D5" Command="{Binding NavigateCommand}" CommandParameter="4" />
+        <KeyBinding Key="F5" Command="{Binding RefreshNowCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="R" Command="{Binding RefreshNowCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="P" Command="{Binding TogglePauseResumeCommand}" />
+    </Window.InputBindings>
+
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="248" />
@@ -25,13 +36,13 @@
                 BorderThickness="0,0,1,0"
                 Padding="16,20">
             <DockPanel LastChildFill="True">
-                <!-- App Brand Header -->
+                <!-- App Brand Header (Theme-adaptive gradient!) -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,26">
                     <Border Width="40" Height="40" CornerRadius="11">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#6366F1" Offset="0" />
-                                <GradientStop Color="#38BDF8" Offset="1" />
+                                <GradientStop Color="{DynamicResource AccentIndigoColor}" Offset="0" />
+                                <GradientStop Color="{DynamicResource AccentPrimaryColor}" Offset="1" />
                             </LinearGradientBrush>
                         </Border.Background>
                         <Canvas Width="24" Height="24">
@@ -73,17 +84,19 @@
 
                         <Button Content="{Binding PauseResumeLabel}"
                                 Command="{Binding TogglePauseResumeCommand}"
+                                ToolTip="Pause or resume tracking (Ctrl+P)"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 HorizontalAlignment="Stretch" />
                     </StackPanel>
                 </Border>
 
-                <!-- Primary Navigation with Crisp Vector Icons -->
+                <!-- Primary Navigation with Crisp Vector Icons & Shortcut Hints -->
                 <StackPanel>
                     <TextBlock Text="MONITOR" FontSize="10.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextMutedBrush}" Margin="12,0,0,8" />
 
                     <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="Dashboard (Ctrl+1)"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=0}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M3,3 H10 V10 H3 Z M13,3 H20 V8 H13 Z M13,11 H20 V20 H13 Z M3,13 H10 V20 H3 Z"
@@ -94,6 +107,7 @@
                     </RadioButton>
 
                     <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="Application History (Ctrl+2)"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=1}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M4,6 H20 M4,12 H20 M4,18 H14"
@@ -105,6 +119,7 @@
                     </RadioButton>
 
                     <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="Usage Reports (Ctrl+3)"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=2}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M4,20 V12 M10,20 V6 M16,20 V10 M22,20 V4"
@@ -119,6 +134,7 @@
                                Foreground="{DynamicResource TextMutedBrush}" Margin="12,20,0,8" />
 
                     <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="Screen Time Goals (Ctrl+4)"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=3}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,6 A6,6 0 1,0 12,18 A6,6 0 1,0 12,6 Z M12,10 A2,2 0 1,0 12,14 A2,2 0 1,0 12,10 Z"
@@ -130,6 +146,7 @@
                     </RadioButton>
 
                     <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="Settings (Ctrl+5)"
                                  IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=4}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 Z M12,2 V5 M12,19 V22 M4.9,4.9 L7,7 M17,17 L19.1,19.1 M2,12 H5 M19,12 H22 M4.9,19.1 L7,17 M17,7 L19.1,4.9"
@@ -151,9 +168,9 @@
             </Grid.RowDefinitions>
 
             <!-- Page Header -->
-            <DockPanel Grid.Row="0" Margin="0,0,0,18">
+            <DockPanel Grid.Row="0" Margin="0,0,0,16">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ComboBox Width="126"
+                    <ComboBox Width="128"
                               Height="34"
                               ItemsSource="{Binding AvailableThemes}"
                               SelectedItem="{Binding SelectedTheme}"
@@ -164,7 +181,7 @@
                     <Button Content="↻ Refresh"
                             Command="{Binding RefreshNowCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            ToolTip="Flush live timer and refresh charts"
+                            ToolTip="Flush live timer and refresh charts (F5 / Ctrl+R)"
                             Margin="0,0,10,0" />
                     <Border Background="{DynamicResource BgCardBrush}"
                             BorderBrush="{DynamicResource BorderSubtleBrush}"
@@ -209,6 +226,26 @@
                     </DataTemplate>
                 </ContentControl.Resources>
             </ContentControl>
+
+            <!-- Non-intrusive Floating Toast Pill -->
+            <Border Grid.Row="1"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,14,10"
+                    Background="{DynamicResource BgPopupBrush}"
+                    BorderBrush="{DynamicResource AccentPrimaryBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="14,9"
+                    IsHitTestVisible="False"
+                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,9,0"
+                             Fill="{DynamicResource AccentEmeraldBrush}" />
+                    <TextBlock Text="{Binding ToastMessage}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>

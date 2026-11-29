@@ -19,9 +19,11 @@ public partial class ReportsViewModel : ObservableObject
     private readonly ScreenTimeRepository _repository;
     private readonly AnalyticsService _analytics;
     private readonly ExportService _exportService;
+    private readonly Action<string>? _notifyToast;
 
     [ObservableProperty] private int _selectedPeriodIndex; // 0=Daily, 1=Weekly, 2=Monthly
     [ObservableProperty] private DateTime _anchorDate = DateTime.Today;
+    [ObservableProperty] private bool _isViewingCurrentPeriod = true;
     [ObservableProperty] private string _periodRangeLabel = string.Empty;
     [ObservableProperty] private string _totalActiveDisplay = "0m";
     [ObservableProperty] private string _totalIdleDisplay = "0m";
@@ -38,11 +40,16 @@ public partial class ReportsViewModel : ObservableObject
     public ObservableCollection<AppUsageRowVm> PeriodTopApps { get; } = new();
     public ObservableCollection<SystemSessionRowVm> SystemSessions { get; } = new();
 
-    public ReportsViewModel(ScreenTimeRepository repository, AnalyticsService analytics, ExportService exportService)
+    public ReportsViewModel(
+        ScreenTimeRepository repository,
+        AnalyticsService analytics,
+        ExportService exportService,
+        Action<string>? notifyToast = null)
     {
         _repository = repository;
         _analytics = analytics;
         _exportService = exportService;
+        _notifyToast = notifyToast;
     }
 
     partial void OnSelectedPeriodIndexChanged(int value) => Refresh();
@@ -61,12 +68,24 @@ public partial class ReportsViewModel : ObservableObject
     private void ShiftPeriod(object? param)
     {
         if (param is not string s || !int.TryParse(s, out var dir)) return;
-        AnchorDate = SelectedPeriodIndex switch
+        var next = SelectedPeriodIndex switch
         {
             0 => AnchorDate.AddDays(dir),
             1 => AnchorDate.AddDays(dir * 7),
             _ => AnchorDate.AddMonths(dir)
         };
+        if (next > DateTime.Today)
+        {
+            next = DateTime.Today;
+        }
+        AnchorDate = next;
+    }
+
+    [RelayCommand]
+    private void JumpToCurrent()
+    {
+        AnchorDate = DateTime.Today;
+        Refresh();
     }
 
     [RelayCommand]
@@ -84,6 +103,7 @@ public partial class ReportsViewModel : ObservableObject
         {
             _exportService.ExportApplicationSummaryCsv(dialog.FileName, start, end);
             ExportStatusMessage = $"Exported summary to {System.IO.Path.GetFileName(dialog.FileName)}";
+            _notifyToast?.Invoke(ExportStatusMessage);
         }
     }
 
@@ -102,12 +122,15 @@ public partial class ReportsViewModel : ObservableObject
         {
             _exportService.ExportRawActivityCsv(dialog.FileName, start, end);
             ExportStatusMessage = $"Exported activity log to {System.IO.Path.GetFileName(dialog.FileName)}";
+            _notifyToast?.Invoke(ExportStatusMessage);
         }
     }
 
     public void Refresh()
     {
         var (start, end) = GetCurrentRange();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        IsViewingCurrentPeriod = today >= start && today <= end;
         PeriodRangeLabel = SelectedPeriodIndex switch
         {
             0 => start.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture),
@@ -260,10 +283,10 @@ public partial class ReportsViewModel : ObservableObject
                 DurationDisplay = AnalyticsService.FormatDuration(s.Duration),
                 BadgeColorHex = s.Kind switch
                 {
-                    SystemSessionKind.Awake => "#10B981",
-                    SystemSessionKind.Locked => "#F59E0B",
-                    SystemSessionKind.Sleeping => "#6366F1",
-                    _ => "#38BDF8"
+                    SystemSessionKind.Awake => theme.StatusGoodHex,
+                    SystemSessionKind.Locked => theme.StatusWarnHex,
+                    SystemSessionKind.Sleeping => theme.PreviewAccentHex,
+                    _ => theme.PreviewSecondaryHex
                 }
             });
         }

@@ -11,6 +11,7 @@ public partial class GoalsViewModel : ObservableObject
 {
     private readonly ScreenTimeRepository _repository;
     private readonly GoalService _goalService;
+    private readonly Action<string>? _notifyToast;
 
     // Daily total screen time target
     [ObservableProperty] private bool _dailyGoalEnabled = true;
@@ -31,10 +32,28 @@ public partial class GoalsViewModel : ObservableObject
     public ObservableCollection<ApplicationInfo> AvailableApplications { get; } = new();
     public ObservableCollection<GoalProgressRowVm> ApplicationLimits { get; } = new();
 
-    public GoalsViewModel(ScreenTimeRepository repository, GoalService goalService)
+    public GoalsViewModel(ScreenTimeRepository repository, GoalService goalService, Action<string>? notifyToast = null)
     {
         _repository = repository;
         _goalService = goalService;
+        _notifyToast = notifyToast;
+    }
+
+    [RelayCommand]
+    private void ApplyDailyPreset(object? param)
+    {
+        if (param is not string s || !int.TryParse(s, out var totalMinutes)) return;
+        DailyGoalEnabled = true;
+        DailyGoalHours = totalMinutes / 60;
+        DailyGoalMinutes = totalMinutes % 60;
+    }
+
+    [RelayCommand]
+    private void ApplyAppPreset(object? param)
+    {
+        if (param is not string s || !int.TryParse(s, out var totalMinutes)) return;
+        AppLimitHours = totalMinutes / 60;
+        AppLimitMinutes = totalMinutes % 60;
     }
 
     [RelayCommand]
@@ -50,7 +69,9 @@ public partial class GoalsViewModel : ObservableObject
             NotifyOnExceeded = DailyNotifyExceeded
         });
 
-        StatusBanner = $"Saved daily screen time target ({AnalyticsService.FormatDuration(TimeSpan.FromMinutes(totalMins))}).";
+        var msg = $"Saved daily target ({AnalyticsService.FormatDuration(TimeSpan.FromMinutes(totalMins))})";
+        StatusBanner = msg;
+        _notifyToast?.Invoke(msg);
         Refresh();
     }
 
@@ -60,6 +81,7 @@ public partial class GoalsViewModel : ObservableObject
         if (SelectedApplicationForLimit is null)
         {
             StatusBanner = "Select a tracked application first.";
+            _notifyToast?.Invoke(StatusBanner);
             return;
         }
 
@@ -74,7 +96,30 @@ public partial class GoalsViewModel : ObservableObject
             NotifyOnExceeded = true
         });
 
-        StatusBanner = $"Set daily limit for {SelectedApplicationForLimit.DisplayName} ({AnalyticsService.FormatDuration(TimeSpan.FromMinutes(totalMins))}).";
+        var msg = $"Limit saved for {SelectedApplicationForLimit.DisplayName} ({AnalyticsService.FormatDuration(TimeSpan.FromMinutes(totalMins))})";
+        StatusBanner = msg;
+        _notifyToast?.Invoke(msg);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ToggleGoalEnabled(object? param)
+    {
+        if (param is not GoalProgressRowVm row) return;
+        _repository.UpsertGoal(new ScreenTimeGoal
+        {
+            Id = row.GoalId,
+            GoalType = row.GoalType,
+            ApplicationId = row.ApplicationId,
+            DailyLimitMinutes = row.DailyLimitMinutes,
+            IsEnabled = !row.IsEnabled,
+            NotifyOnWarning = row.NotifyOnWarning,
+            NotifyOnExceeded = row.NotifyOnExceeded
+        });
+
+        var msg = !row.IsEnabled ? $"Enabled limit for {row.Title}" : $"Paused limit for {row.Title}";
+        StatusBanner = msg;
+        _notifyToast?.Invoke(msg);
         Refresh();
     }
 
@@ -85,6 +130,7 @@ public partial class GoalsViewModel : ObservableObject
         {
             _repository.DeleteGoal(id);
             StatusBanner = "Removed application usage limit.";
+            _notifyToast?.Invoke("Removed application limit");
             Refresh();
         }
     }
@@ -152,6 +198,9 @@ public partial class GoalsViewModel : ObservableObject
         ClampedPercent = p.ClampedPercent,
         IsEnabled = p.Goal.IsEnabled,
         IsWarning = p.IsWarning,
-        IsExceeded = p.IsExceeded
+        IsExceeded = p.IsExceeded,
+        NotifyOnWarning = p.Goal.NotifyOnWarning,
+        NotifyOnExceeded = p.Goal.NotifyOnExceeded,
+        DailyLimitMinutes = p.Goal.DailyLimitMinutes
     };
 }

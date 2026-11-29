@@ -1,17 +1,14 @@
 <UserControl x:Class="ScreenTime.App.Views.GoalsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{StaticResource AnimatedPageStyle}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,12">
         <StackPanel>
-            <TextBlock Text="{Binding StatusBanner}"
-                       Visibility="{Binding StatusBanner, Converter={StaticResource NonEmptyStrToVis}}"
-                       Foreground="{DynamicResource AccentEmeraldBrush}" FontSize="13" FontWeight="Medium" Margin="4,0,0,12" />
-
             <!-- Daily Screen Time Target -->
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1.15*" />
                         <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="1*" />
                     </Grid.ColumnDefinitions>
@@ -25,6 +22,20 @@
 
                         <CheckBox Content="Enable daily screen time target" IsChecked="{Binding DailyGoalEnabled}"
                                   Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,14" />
+
+                        <!-- Quick Preset Chips -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Presets:" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button Content="4h" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyDailyPresetCommand}" CommandParameter="240" />
+                            <Button Content="6h" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyDailyPresetCommand}" CommandParameter="360" />
+                            <Button Content="8h" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyDailyPresetCommand}" CommandParameter="480" />
+                            <Button Content="10h" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyDailyPresetCommand}" CommandParameter="600" />
+                        </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                             <StackPanel Width="90" Margin="0,0,12,0">
@@ -95,7 +106,21 @@
                     <TextBlock Text="Application-Specific Daily Limits" FontSize="16" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="Set daily limits for individual apps such as browsers, chat apps, or games."
-                               FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,14" />
+                               FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,12" />
+
+                    <!-- Quick Preset Chips for Per-App Limit -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Quick duration:" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Content="30m" Style="{StaticResource PresetChipButtonStyle}"
+                                Command="{Binding ApplyAppPresetCommand}" CommandParameter="30" />
+                        <Button Content="1h" Style="{StaticResource PresetChipButtonStyle}"
+                                Command="{Binding ApplyAppPresetCommand}" CommandParameter="60" />
+                        <Button Content="2h" Style="{StaticResource PresetChipButtonStyle}"
+                                Command="{Binding ApplyAppPresetCommand}" CommandParameter="120" />
+                        <Button Content="3h" Style="{StaticResource PresetChipButtonStyle}"
+                                Command="{Binding ApplyAppPresetCommand}" CommandParameter="180" />
+                    </StackPanel>
 
                     <!-- Add New Limit Bar -->
                     <WrapPanel Orientation="Horizontal" Margin="0,0,0,16">
@@ -126,7 +151,7 @@
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="No per-application limits configured yet" FontSize="13.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Choose any tracked app above and click 'Add / Update Limit' to start monitoring its daily budget."
+                            <TextBlock Text="Choose any tracked app above and select 'Add / Update Limit' to monitor its daily limit."
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>
@@ -139,10 +164,10 @@
                                 <Border Background="{DynamicResource BgInputBrush}" CornerRadius="10" Padding="14,12" Margin="0,4">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="1.2*" />
-                                            <ColumnDefinition Width="1.5*" />
+                                            <ColumnDefinition Width="1.15*" />
+                                            <ColumnDefinition Width="1.45*" />
                                             <ColumnDefinition Width="120" />
-                                            <ColumnDefinition Width="95" />
+                                            <ColumnDefinition Width="92" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
@@ -167,16 +192,22 @@
                                             <Run Text="{Binding LimitDisplay, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </TextBlock>
 
-                                        <Border Grid.Column="3" CornerRadius="6" Padding="8,4" Margin="12,0"
+                                        <Border Grid.Column="3" CornerRadius="6" Padding="8,4" Margin="10,0"
                                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                                 Background="{Binding BarColorHex, Converter={StaticResource HexToBrush}}">
                                             <TextBlock Text="{Binding StatusBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
                                         </Border>
 
-                                        <Button Grid.Column="4" Content="Remove" Style="{StaticResource SecondaryButtonStyle}"
-                                                Padding="10,5"
-                                                Command="{Binding DataContext.DeleteGoalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding GoalId}" />
+                                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="{Binding ToggleActionLabel}" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,5" Margin="0,0,6,0"
+                                                    Command="{Binding DataContext.ToggleGoalEnabledCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Remove" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,5"
+                                                    Command="{Binding DataContext.DeleteGoalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding GoalId}" />
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

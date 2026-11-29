@@ -14,6 +14,10 @@ public sealed record ThemeDefinition(
     string PreviewAccentHex,
     string PreviewSecondaryHex,
     string PreviewTextHex,
+    string StatusGoodHex,
+    string StatusWarnHex,
+    string StatusDangerHex,
+    string StatusMutedHex,
     SKColor ChartPrimary,
     SKColor ChartSecondary,
     SKColor ChartActive,
@@ -23,7 +27,9 @@ public sealed record ThemeDefinition(
     SKColor ChartLegend,
     SKColor ChartTooltipBg,
     SKColor ChartTooltipText,
-    SKColor ChartCardBg);
+    SKColor ChartCardBg,
+    SKColor[] SeriesColors,
+    string[] SeriesHex);
 
 public static class ThemeManager
 {
@@ -40,6 +46,10 @@ public static class ThemeManager
             PreviewAccentHex: "#6366F1",
             PreviewSecondaryHex: "#38BDF8",
             PreviewTextHex: "#F1F5F9",
+            StatusGoodHex: "#10B981",
+            StatusWarnHex: "#F59E0B",
+            StatusDangerHex: "#F43F5E",
+            StatusMutedHex: "#64748B",
             ChartPrimary: new(99, 102, 241),
             ChartSecondary: new(56, 189, 248),
             ChartActive: new(16, 185, 129),
@@ -49,7 +59,13 @@ public static class ThemeManager
             ChartLegend: new(226, 232, 240),
             ChartTooltipBg: new(15, 23, 42, 242),
             ChartTooltipText: new(241, 245, 249),
-            ChartCardBg: new(21, 30, 47)),
+            ChartCardBg: new(21, 30, 47),
+            SeriesColors:
+            [
+                new(99, 102, 241), new(56, 189, 248), new(16, 185, 129),
+                new(168, 85, 247), new(245, 158, 11), new(244, 63, 94), new(100, 116, 139)
+            ],
+            SeriesHex: ["#6366F1", "#38BDF8", "#10B981", "#A855F7", "#F59E0B", "#F43F5E", "#64748B"]),
 
         new(
             Key: "Light",
@@ -62,6 +78,10 @@ public static class ThemeManager
             PreviewAccentHex: "#4F46E5",
             PreviewSecondaryHex: "#0284C7",
             PreviewTextHex: "#0F172A",
+            StatusGoodHex: "#059669",
+            StatusWarnHex: "#D97706",
+            StatusDangerHex: "#E11D48",
+            StatusMutedHex: "#64748B",
             ChartPrimary: new(79, 70, 229),
             ChartSecondary: new(2, 132, 199),
             ChartActive: new(5, 150, 105),
@@ -71,7 +91,13 @@ public static class ThemeManager
             ChartLegend: new(51, 65, 85),
             ChartTooltipBg: new(255, 255, 255, 245),
             ChartTooltipText: new(15, 23, 42),
-            ChartCardBg: new(255, 255, 255)),
+            ChartCardBg: new(255, 255, 255),
+            SeriesColors:
+            [
+                new(79, 70, 229), new(2, 132, 199), new(5, 150, 105),
+                new(147, 51, 234), new(217, 119, 6), new(225, 29, 72), new(100, 116, 139)
+            ],
+            SeriesHex: ["#4F46E5", "#0284C7", "#059669", "#9333EA", "#D97706", "#E11D48", "#64748B"]),
 
         new(
             Key: "Nord",
@@ -84,6 +110,10 @@ public static class ThemeManager
             PreviewAccentHex: "#81A1C1",
             PreviewSecondaryHex: "#88C0D0",
             PreviewTextHex: "#ECEFF4",
+            StatusGoodHex: "#A3BE8C",
+            StatusWarnHex: "#EBCB8B",
+            StatusDangerHex: "#BF616A",
+            StatusMutedHex: "#7B88A1",
             ChartPrimary: new(129, 161, 193),
             ChartSecondary: new(136, 192, 208),
             ChartActive: new(163, 190, 140),
@@ -93,7 +123,13 @@ public static class ThemeManager
             ChartLegend: new(236, 239, 244),
             ChartTooltipBg: new(46, 52, 64, 245),
             ChartTooltipText: new(236, 239, 244),
-            ChartCardBg: new(50, 57, 71)),
+            ChartCardBg: new(50, 57, 71),
+            SeriesColors:
+            [
+                new(136, 192, 208), new(129, 161, 193), new(163, 190, 140),
+                new(180, 142, 173), new(235, 203, 139), new(208, 135, 112), new(94, 129, 172)
+            ],
+            SeriesHex: ["#88C0D0", "#81A1C1", "#A3BE8C", "#B48EAD", "#EBCB8B", "#D08770", "#5E81AC"]),
 
         new(
             Key: "Forest",
@@ -106,6 +142,10 @@ public static class ThemeManager
             PreviewAccentHex: "#10B981",
             PreviewSecondaryHex: "#34D399",
             PreviewTextHex: "#ECFDF5",
+            StatusGoodHex: "#10B981",
+            StatusWarnHex: "#FBBF24",
+            StatusDangerHex: "#FB7185",
+            StatusMutedHex: "#6E8F7E",
             ChartPrimary: new(16, 185, 129),
             ChartSecondary: new(52, 211, 153),
             ChartActive: new(45, 212, 191),
@@ -115,7 +155,13 @@ public static class ThemeManager
             ChartLegend: new(236, 253, 245),
             ChartTooltipBg: new(16, 27, 22, 245),
             ChartTooltipText: new(236, 253, 245),
-            ChartCardBg: new(21, 36, 29)),
+            ChartCardBg: new(21, 36, 29),
+            SeriesColors:
+            [
+                new(16, 185, 129), new(45, 212, 191), new(132, 204, 22),
+                new(56, 189, 248), new(251, 191, 36), new(251, 113, 133), new(82, 121, 103)
+            ],
+            SeriesHex: ["#10B981", "#2DD4BF", "#84CC16", "#38BDF8", "#FBBF24", "#FB7185", "#527967"]),
 
         new(
             Key: "Espresso",
@@ -128,6 +174,10 @@ public static class ThemeManager
             PreviewAccentHex: "#EA580C",
             PreviewSecondaryHex: "#F59E0B",
             PreviewTextHex: "#FAF6F2",
+            StatusGoodHex: "#34D399",
+            StatusWarnHex: "#F59E0B",
+            StatusDangerHex: "#F43F5E",
+            StatusMutedHex: "#8C7F75",
             ChartPrimary: new(234, 88, 12),
             ChartSecondary: new(245, 158, 11),
             ChartActive: new(52, 211, 153),
@@ -137,7 +187,13 @@ public static class ThemeManager
             ChartLegend: new(250, 246, 242),
             ChartTooltipBg: new(27, 23, 20, 245),
             ChartTooltipText: new(250, 246, 242),
-            ChartCardBg: new(34, 29, 26)),
+            ChartCardBg: new(34, 29, 26),
+            SeriesColors:
+            [
+                new(234, 88, 12), new(245, 158, 11), new(52, 211, 153),
+                new(251, 113, 133), new(167, 139, 250), new(56, 189, 248), new(120, 108, 99)
+            ],
+            SeriesHex: ["#EA580C", "#F59E0B", "#34D399", "#FB7185", "#A78BFA", "#38BDF8", "#786C63"]),
 
         new(
             Key: "Paper",
@@ -150,6 +206,10 @@ public static class ThemeManager
             PreviewAccentHex: "#B45309",
             PreviewSecondaryHex: "#0F766E",
             PreviewTextHex: "#1F1B16",
+            StatusGoodHex: "#15803D",
+            StatusWarnHex: "#B45309",
+            StatusDangerHex: "#BE123C",
+            StatusMutedHex: "#7D7368",
             ChartPrimary: new(180, 83, 9),
             ChartSecondary: new(15, 118, 110),
             ChartActive: new(21, 128, 61),
@@ -159,7 +219,13 @@ public static class ThemeManager
             ChartLegend: new(31, 27, 22),
             ChartTooltipBg: new(253, 252, 249, 245),
             ChartTooltipText: new(31, 27, 22),
-            ChartCardBg: new(253, 252, 249))
+            ChartCardBg: new(253, 252, 249),
+            SeriesColors:
+            [
+                new(180, 83, 9), new(15, 118, 110), new(21, 128, 61),
+                new(126, 34, 206), new(190, 18, 60), new(3, 105, 161), new(125, 115, 104)
+            ],
+            SeriesHex: ["#B45309", "#0F766E", "#15803D", "#7E22CE", "#BE123C", "#0369A1", "#7D7368"])
     ];
 
     public static ThemeDefinition Current { get; private set; } = AvailableThemes[0];
