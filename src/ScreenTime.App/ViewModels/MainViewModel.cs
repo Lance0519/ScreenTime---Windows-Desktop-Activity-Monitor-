@@ -22,7 +22,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private object? _currentViewModel;
     [ObservableProperty] private string _pageTitle = "Dashboard";
     [ObservableProperty] private string _pageSubtitle = DateTime.Now.ToString("dddd, MMMM d, yyyy");
-    [ObservableProperty] private string _themeToggleLabel = "☀ Light";
+    [ObservableProperty] private ThemeDefinition _selectedTheme = ThemeManager.Current;
+
+    public IReadOnlyList<ThemeDefinition> AvailableThemes => ThemeManager.AvailableThemes;
 
     // Live sidebar tracking indicator
     [ObservableProperty] private string _trackingStatusText = "Tracking Active";
@@ -67,7 +69,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Goals = new GoalsViewModel(repository, goalService);
         Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied);
 
-        SyncThemeButtonLabel();
+        SyncSelectedTheme();
 
         _engine.StatusChanged += OnEngineStatusChanged;
         _engine.DataUpdated += OnEngineDataUpdated;
@@ -156,23 +158,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnSelectedThemeChanged(ThemeDefinition value)
+    {
+        if (value is null || string.Equals(value.Key, ThemeManager.CurrentTheme, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var s = _repository.LoadSettings();
+        s.Theme = value.Key;
+        _repository.SaveSettings(s);
+        ThemeManager.ApplyTheme(value.Key);
+        Settings.SyncSelectedTheme(value.Key);
+        RefreshVisibleTab();
+    }
+
     [RelayCommand]
     private void RefreshNow()
     {
         RefreshVisibleTab();
         UpdateLiveStatus(_engine.GetStatusSnapshot());
-    }
-
-    [RelayCommand]
-    private void ToggleTheme()
-    {
-        var nextTheme = ThemeManager.IsDark ? "Light" : "Dark";
-        var s = _repository.LoadSettings();
-        s.Theme = nextTheme;
-        _repository.SaveSettings(s);
-        ThemeManager.ApplyTheme(nextTheme);
-        SyncThemeButtonLabel();
-        RefreshVisibleTab();
     }
 
     [RelayCommand]
@@ -229,13 +234,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnSettingsApplied()
     {
-        SyncThemeButtonLabel();
+        SyncSelectedTheme();
         RefreshVisibleTab();
     }
 
-    private void SyncThemeButtonLabel()
+    private void SyncSelectedTheme()
     {
-        ThemeToggleLabel = ThemeManager.IsDark ? "☀ Light" : "☾ Dark";
+        SelectedTheme = ThemeManager.Current;
     }
 
     private void OnEngineStatusChanged(object? sender, TrackingStatusSnapshot snapshot)

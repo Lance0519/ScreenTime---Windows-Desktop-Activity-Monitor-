@@ -255,11 +255,11 @@ public partial class AppHistoryViewModel : ObservableObject
         DetailShare = app.PercentageDisplay;
         DetailFirstLast = $"{app.FirstUsedDisplay} → {app.LastUsedDisplay}";
 
-        var isDark = ThemeManager.IsDark;
-        var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
-        var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
-        TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
-        TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
+        var theme = ThemeManager.Current;
+        var labelPaint = new SolidColorPaint(theme.ChartLabel);
+        var gridPaint = new SolidColorPaint(theme.ChartGrid) { StrokeThickness = 1 };
+        TooltipTextPaint = new SolidColorPaint(theme.ChartTooltipText);
+        TooltipBackgroundPaint = new SolidColorPaint(theme.ChartTooltipBg);
 
         DetailSeries =
         [
@@ -267,7 +267,7 @@ public partial class AppHistoryViewModel : ObservableObject
             {
                 Name = app.DisplayName,
                 Values = report.DailyHistory.Select(d => Math.Round(d.ActiveTime.TotalMinutes, 1)).ToArray(),
-                Fill = new SolidColorPaint(new SKColor(56, 189, 248)),
+                Fill = new SolidColorPaint(theme.ChartSecondary),
                 MaxBarWidth = 22,
                 Rx = 4,
                 Ry = 4

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:ScreenTime.App.Views"
         xmlns:vm="clr-namespace:ScreenTime.App.ViewModels"
-        Title="ScreenTime – Desktop Activity Monitor"
+        Title="ScreenTime"
         Width="1380"
         Height="880"
         MinWidth="1040"
@@ -44,7 +44,7 @@
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="ScreenTime" FontSize="17.5" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Digital Wellness" FontSize="11.5"
+                        <TextBlock Text="Activity Monitor" FontSize="11.5"
                                    Foreground="{DynamicResource TextMutedBrush}" />
                     </StackPanel>
                 </StackPanel>
@@ -153,11 +153,14 @@
             <!-- Page Header -->
             <DockPanel Grid.Row="0" Margin="0,0,0,18">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="{Binding ThemeToggleLabel}"
-                            Command="{Binding ToggleThemeCommand}"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            ToolTip="Switch Dark / Light Theme"
-                            Margin="0,0,8,0" />
+                    <ComboBox Width="126"
+                              Height="34"
+                              ItemsSource="{Binding AvailableThemes}"
+                              SelectedItem="{Binding SelectedTheme}"
+                              DisplayMemberPath="DisplayName"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              ToolTip="Switch color theme"
+                              Margin="0,0,8,0" />
                     <Button Content="↻ Refresh"
                             Command="{Binding RefreshNowCommand}"
                             Style="{StaticResource SecondaryButtonStyle}"

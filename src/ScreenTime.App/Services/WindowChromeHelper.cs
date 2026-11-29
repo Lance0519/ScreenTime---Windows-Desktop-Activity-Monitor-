@@ -13,7 +13,7 @@ public static class WindowChromeHelper
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-    public static void ApplyTitleBarTheme(Window window, bool isDark)
+    public static void ApplyTitleBarTheme(Window window, ThemeDefinition theme)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
@@ -21,14 +21,13 @@ public static class WindowChromeHelper
             return;
         }
 
-        var darkFlag = isDark ? 1 : 0;
+        var darkFlag = theme.IsDark ? 1 : 0;
         if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkFlag, sizeof(int)) != 0)
         {
             _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref darkFlag, sizeof(int));
         }
 
-        // Windows 11 caption color (COLORREF: 0x00BBGGRR) matching sidebar/canvas tone
-        int captionColor = isDark ? 0x001B100B : 0x00F9F5F1;
+        var captionColor = theme.CaptionColorRef;
         _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref captionColor, sizeof(int));
     }
 }

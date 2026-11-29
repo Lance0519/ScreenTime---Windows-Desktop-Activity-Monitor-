@@ -115,11 +115,11 @@ public partial class ReportsViewModel : ObservableObject
             _ => start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
         };
 
-        var isDark = ThemeManager.IsDark;
-        var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
-        var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
-        TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
-        TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
+        var theme = ThemeManager.Current;
+        var labelPaint = new SolidColorPaint(theme.ChartLabel);
+        var gridPaint = new SolidColorPaint(theme.ChartGrid) { StrokeThickness = 1 };
+        TooltipTextPaint = new SolidColorPaint(theme.ChartTooltipText);
+        TooltipBackgroundPaint = new SolidColorPaint(theme.ChartTooltipBg);
 
         if (SelectedPeriodIndex == 0)
         {
@@ -127,7 +127,7 @@ public partial class ReportsViewModel : ObservableObject
             TotalActiveDisplay = AnalyticsService.FormatDuration(daily.ActiveTime);
             TotalIdleDisplay = AnalyticsService.FormatDuration(daily.IdleTime);
             DailyAverageDisplay = daily.FirstActivityLocal.HasValue
-                ? $"{daily.FirstActivityLocal:HH:mm} – {daily.LastActivityLocal:HH:mm}"
+                ? $"{daily.FirstActivityLocal:HH:mm} - {daily.LastActivityLocal:HH:mm}"
                 : "No activity";
             TopAppDisplay = daily.MostUsedApplication?.DisplayName ?? "—";
 
@@ -137,7 +137,7 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     Name = "Active (min)",
                     Values = daily.HourlyDistribution.Select(h => h.ActiveMinutes).ToArray(),
-                    Fill = new SolidColorPaint(new SKColor(99, 102, 241)),
+                    Fill = new SolidColorPaint(theme.ChartPrimary),
                     MaxBarWidth = 18,
                     Rx = 3,
                     Ry = 3
@@ -146,7 +146,7 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     Name = "Idle (min)",
                     Values = daily.HourlyDistribution.Select(h => h.IdleMinutes).ToArray(),
-                    Fill = new SolidColorPaint(new SKColor(245, 158, 11, 190)),
+                    Fill = new SolidColorPaint(theme.ChartIdle),
                     MaxBarWidth = 18,
                     Rx = 3,
                     Ry = 3
@@ -173,7 +173,7 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     Name = "Active (hrs)",
                     Values = trend.Select(t => t.ActiveHours).ToArray(),
-                    Fill = new SolidColorPaint(new SKColor(56, 189, 248)),
+                    Fill = new SolidColorPaint(theme.ChartSecondary),
                     MaxBarWidth = dayCount <= 7 ? 32 : 16,
                     Rx = 4,
                     Ry = 4
@@ -182,7 +182,7 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     Name = "Idle (hrs)",
                     Values = trend.Select(t => t.IdleHours).ToArray(),
-                    Fill = new SolidColorPaint(new SKColor(245, 158, 11, 180)),
+                    Fill = new SolidColorPaint(theme.ChartIdle),
                     MaxBarWidth = dayCount <= 7 ? 32 : 16,
                     Rx = 4,
                     Ry = 4

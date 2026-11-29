@@ -130,6 +130,21 @@ public sealed class RepositoryTests : IDisposable
         Assert.Contains("obs64.exe", loaded.CustomExcludedExecutables);
     }
 
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    [InlineData("Nord")]
+    [InlineData("Forest")]
+    [InlineData("Espresso")]
+    [InlineData("Paper")]
+    public void Settings_PersistsAllSixThemes(string themeKey)
+    {
+        var s = new AppSettings { Theme = themeKey };
+        _repo.SaveSettings(s);
+        var loaded = _repo.LoadSettings();
+        Assert.Equal(themeKey, loaded.Theme);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

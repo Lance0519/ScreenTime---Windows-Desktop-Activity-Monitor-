@@ -288,7 +288,7 @@
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="Waiting for foreground application activity..." FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Switch between apps normally — ScreenTime records every foreground application automatically."
+                            <TextBlock Text="Switch between apps as usual. ScreenTime records foreground usage automatically."
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Border>

@@ -12,6 +12,21 @@ using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.App.ViewModels;
 
+public sealed partial class ThemeSwatchVm : ObservableObject
+{
+    public required ThemeDefinition Definition { get; init; }
+    public string Key => Definition.Key;
+    public string DisplayName => Definition.DisplayName;
+    public string Description => Definition.Description;
+    public string PreviewCanvasHex => Definition.PreviewCanvasHex;
+    public string PreviewCardHex => Definition.PreviewCardHex;
+    public string PreviewAccentHex => Definition.PreviewAccentHex;
+    public string PreviewSecondaryHex => Definition.PreviewSecondaryHex;
+    public string PreviewTextHex => Definition.PreviewTextHex;
+
+    [ObservableProperty] private bool _isSelected;
+}
+
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly ScreenTimeRepository _repository;
@@ -23,11 +38,12 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _minimizeToTray = true;
     [ObservableProperty] private bool _enableNotifications = true;
-    [ObservableProperty] private bool _isDarkTheme = true;
+    [ObservableProperty] private string _selectedThemeKey = "Dark";
     [ObservableProperty] private string _newExcludedExe = string.Empty;
     [ObservableProperty] private string _databasePath = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
+    public ObservableCollection<ThemeSwatchVm> ThemeOptions { get; } = new();
     public ObservableCollection<string> CustomExclusions { get; } = new();
     public string BuiltInExclusionsSummary { get; } = string.Join(", ", ApplicationNameResolver.BuiltInIgnoredExecutables.OrderBy(x => x));
 
@@ -42,6 +58,15 @@ public partial class SettingsViewModel : ObservableObject
         _startupService = startupService;
         _onSettingsApplied = onSettingsApplied;
         DatabasePath = _repository.DatabasePath;
+
+        foreach (var def in ThemeManager.AvailableThemes)
+        {
+            ThemeOptions.Add(new ThemeSwatchVm
+            {
+                Definition = def,
+                IsSelected = string.Equals(def.Key, ThemeManager.CurrentTheme, StringComparison.OrdinalIgnoreCase)
+            });
+        }
     }
 
     public void Load()
@@ -51,13 +76,38 @@ public partial class SettingsViewModel : ObservableObject
         StartWithWindows = _startupService.IsEnabled() || s.StartWithWindows;
         MinimizeToTray = s.MinimizeToTray;
         EnableNotifications = s.EnableNotifications;
-        IsDarkTheme = !string.Equals(s.Theme, "Light", StringComparison.OrdinalIgnoreCase);
+        SyncSelectedTheme(s.Theme);
 
         CustomExclusions.Clear();
         foreach (var ex in s.CustomExcludedExecutables)
         {
             CustomExclusions.Add(ex);
         }
+    }
+
+    public void SyncSelectedTheme(string themeKey)
+    {
+        var resolved = ThemeManager.Resolve(themeKey).Key;
+        SelectedThemeKey = resolved;
+        foreach (var opt in ThemeOptions)
+        {
+            opt.IsSelected = string.Equals(opt.Key, resolved, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [RelayCommand]
+    private void SelectTheme(object? param)
+    {
+        if (param is not string key) return;
+        SyncSelectedTheme(key);
+        ThemeManager.ApplyTheme(SelectedThemeKey);
+
+        var current = _repository.LoadSettings();
+        current.Theme = SelectedThemeKey;
+        _repository.SaveSettings(current);
+
+        StatusMessage = $"Switched theme to {ThemeManager.Current.DisplayName}.";
+        _onSettingsApplied();
     }
 
     [RelayCommand]
@@ -86,7 +136,6 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveSettings()
     {
-        var theme = IsDarkTheme ? "Dark" : "Light";
         var updated = new AppSettings
         {
             IdleThresholdSeconds = Math.Clamp(IdleThresholdMinutes, 1, 60) * 60,
@@ -94,7 +143,7 @@ public partial class SettingsViewModel : ObservableObject
             StartWithWindows = StartWithWindows,
             MinimizeToTray = MinimizeToTray,
             EnableNotifications = EnableNotifications,
-            Theme = theme,
+            Theme = SelectedThemeKey,
             CustomExcludedExecutables = CustomExclusions.ToList(),
             MergeShortGapSeconds = 3
         };
@@ -102,7 +151,7 @@ public partial class SettingsViewModel : ObservableObject
         _repository.SaveSettings(updated);
         _engine.ApplySettings(updated);
         _startupService.SetEnabled(StartWithWindows);
-        ThemeManager.ApplyTheme(theme);
+        ThemeManager.ApplyTheme(SelectedThemeKey);
 
         StatusMessage = $"Settings saved at {DateTime.Now:HH:mm:ss}.";
         _onSettingsApplied();

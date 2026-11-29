@@ -20,7 +20,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="Daily Screen Time Target" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Set your healthy daily active screen time budget." FontSize="12.5"
+                        <TextBlock Text="Set a daily active screen time limit." FontSize="12.5"
                                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,14" />
 
                         <CheckBox Content="Enable daily screen time target" IsChecked="{Binding DailyGoalEnabled}"
@@ -94,7 +94,7 @@
                 <StackPanel>
                     <TextBlock Text="Application-Specific Daily Limits" FontSize="16" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Set focused time budgets for individual applications (e.g., social media, games, or browsers)."
+                    <TextBlock Text="Set daily limits for individual apps such as browsers, chat apps, or games."
                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,14" />
 
                     <!-- Add New Limit Bar -->

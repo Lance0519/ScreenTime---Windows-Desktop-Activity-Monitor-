@@ -743,7 +743,7 @@ public sealed class ScreenTimeRepository
             settings.MinimizeToTray = tray;
         if (map.TryGetValue(nameof(AppSettings.EnableNotifications), out var notifStr) && bool.TryParse(notifStr, out var notif))
             settings.EnableNotifications = notif;
-        if (map.TryGetValue(nameof(AppSettings.Theme), out var theme) && (theme is "Dark" or "Light"))
+        if (map.TryGetValue(nameof(AppSettings.Theme), out var theme) && IsSupportedTheme(theme))
             settings.Theme = theme;
         if (map.TryGetValue(nameof(AppSettings.MergeShortGapSeconds), out var gapStr) && int.TryParse(gapStr, out var gap))
             settings.MergeShortGapSeconds = Math.Clamp(gap, 0, 30);
@@ -785,7 +785,7 @@ public sealed class ScreenTimeRepository
             [nameof(AppSettings.StartWithWindows)] = settings.StartWithWindows.ToString(),
             [nameof(AppSettings.MinimizeToTray)] = settings.MinimizeToTray.ToString(),
             [nameof(AppSettings.EnableNotifications)] = settings.EnableNotifications.ToString(),
-            [nameof(AppSettings.Theme)] = settings.Theme is "Light" ? "Light" : "Dark",
+            [nameof(AppSettings.Theme)] = IsSupportedTheme(settings.Theme) ? settings.Theme : "Dark",
             [nameof(AppSettings.MergeShortGapSeconds)] = Math.Clamp(settings.MergeShortGapSeconds, 0, 30).ToString(CultureInfo.InvariantCulture),
             [nameof(AppSettings.CustomExcludedExecutables)] = JsonSerializer.Serialize(
                 settings.CustomExcludedExecutables
@@ -835,6 +835,9 @@ public sealed class ScreenTimeRepository
             }
         }
     }
+
+    private static bool IsSupportedTheme(string? theme) =>
+        theme is "Dark" or "Light" or "Nord" or "Forest" or "Espresso" or "Paper";
 
     private static AppSettings CloneSettings(AppSettings source) => new()
     {

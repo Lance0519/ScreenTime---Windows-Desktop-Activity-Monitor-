@@ -1,22 +1,35 @@
 # Changelog
 
-All notable changes to **ScreenTime** are documented in this file.
+All notable changes to ScreenTime are listed here.
+
+## [1.1.0] - 2026-11-29
+
+### Added
+- Four additional color themes alongside Midnight (dark) and Daylight (light): Nord, Forest, Espresso, and Paper.
+- Theme swatch picker in Settings and a header theme switcher dropdown that updates WPF controls, LiveCharts2 palettes, and the Windows 11 DWM title bar.
+
+### Fixed
+- Dark mode donut chart legends and chart tooltips now use theme-matched text and background paints.
+- Replaced malformed 90-degree SVG arc paths on the clock, target, and settings icons with 180-degree half-circle arcs.
+- Widened the start timestamp column in Reports so seconds are no longer truncated, and wrapped Recent Sessions in a ScrollViewer.
+- Added a themed DatePicker control template and fixed horizontal scrollbar track direction.
 
 ## [1.0.1] - 2026-11-29
 
-### Performance & Memory Optimization
-- **On-Demand UI Lifecycle:** Closing the window to the system tray now destroys `MainWindow`, `MainViewModel`, WPF visual trees, and LiveCharts2/SkiaSharp surfaces completely and recreates them instantly when reopened.
-- **Ultra-Light Tray Startup:** Launching with `--minimized` skips instantiating `MainWindow`, `MainViewModel`, and SkiaSharp/LiveCharts2 assemblies entirely (~6 MB Working Set / ~15 MB Private Bytes).
-- **Lazy Tab Loading:** Replaced simultaneous 5-view rendering in `MainWindow.xaml` with a `ContentControl` so only the currently active tab's visual tree and charts occupy RAM.
-- **Aggressive Background Memory Trim:** Added `BackgroundMemoryOptimizer` (clears icon cache & SQLite pools, compacts Gen2/LOH, and trims OS working set via `SetProcessWorkingSetSizeEx` / `EmptyWorkingSet`) and configured Workstation GC with `RetainVMGarbageCollection=false`.
+### Changed
+- Closing the window to the system tray now destroys `MainWindow`, `MainViewModel`, WPF visual trees, and LiveCharts2 surfaces, recreating them on demand when reopened.
+- Starting with `--minimized` skips creating `MainWindow` and loading SkiaSharp/LiveCharts2 assemblies (~6 MB working set, ~15 MB private bytes).
+- Replaced simultaneous 5-view layout in `MainWindow.xaml` with a `ContentControl` so only the active tab lives in memory.
+- Added `BackgroundMemoryOptimizer` to clear the icon cache and SQLite pools, compact Gen2/LOH heaps, and trim the process working set (`SetProcessWorkingSetSizeEx` and `EmptyWorkingSet`), with Workstation GC and `RetainVMGarbageCollection=false`.
 
 ## [1.0.0] - 2026-11-29
 
 ### Added
-- **Automatic Screen Time Tracking:** Win32 foreground detection (`GetForegroundWindow`, `QueryFullProcessImageName`), event-driven `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND`) switch capture, UWP `ApplicationFrameHost.exe` resolution with title fallback, elevated/protected app fallback, and `GetLastInputInfo` idle detection with back-dated idle transitions.
-- **Power & Session Tracking:** Lock/unlock (`SessionSwitch`), sleep/hibernation (`PowerModeChanged` + wall-clock sleep-gap detection), shutdown handling (`SessionEnding`), and orphaned session recovery.
-- **Local SQLite Storage:** WAL-mode SQLite database (`%LocalAppData%\ScreenTime\screentime.db`) with overlap/duplicate prevention and automatic local midnight boundary splitting.
-- **Modern WPF Dashboard:** 5 KPI overview cards, daily goal progress strip, 24-hour Active/Idle distribution chart, Application Breakdown donut chart, 7/14/30-day Daily Trend chart with goal target line, Weekly Comparison chart, and interactive clickable Most-Used Applications ranking.
-- **Application History & Reports:** Searchable, sortable app history with custom date ranges, individual app daily charts, side-by-side two-day comparison, Daily/Weekly/Monthly usage reports, computer power/lock session logs, and CSV export.
-- **Screen Time Goals & Settings:** Daily screen time target with 7-day compliance, per-application daily limits with Windows tray warning/exceeded notifications, Dark/Light themes with Windows 11 DWM dark title bar, custom process exclusions, and optional Windows startup.
-- **Windows Installers & Tests:** Self-contained `win-x64` publisher (`installer/publish.ps1`), Inno Setup 6 script (`installer/ScreenTime.iss`), direct per-user installer/uninstaller scripts, and 19 xUnit tests.
+- Foreground window and idle tracking using `GetForegroundWindow`, `QueryFullProcessImageName`, `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND`), UWP `ApplicationFrameHost.exe` resolution, elevated process fallback, and `GetLastInputInfo` with back-dated idle transitions.
+- Power and session tracking for lock, unlock, sleep, hibernation, shutdown, and orphaned session recovery.
+- WAL-mode SQLite storage in `%LocalAppData%\ScreenTime\screentime.db` with overlap prevention and midnight interval splitting.
+- WPF dashboard with five KPI cards, daily target bar, 24-hour distribution chart, app breakdown donut, 7/14/30-day trend, weekly comparison, and clickable top apps list.
+- Application history with search, sort, date filters, per-app daily charts, and two-day comparison.
+- Daily, weekly, and monthly reports with system power/lock session logs and CSV export.
+- Daily screen time target, per-app daily limits with 80% and 100% tray notifications, custom process exclusions, and optional Windows startup.
+- Self-contained `win-x64` publish script, Inno Setup 6 script, per-user Windows installer/uninstaller scripts, and 19 xUnit tests.

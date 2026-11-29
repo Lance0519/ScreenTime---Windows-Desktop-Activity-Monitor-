@@ -179,16 +179,16 @@ public partial class DashboardViewModel : ObservableObject
             DailyGoalBadgeText = dailyGoal.IsExceeded ? "Limit Reached" : dailyGoal.IsWarning ? "Near Limit" : "On Track";
             DailyGoalBarColor = dailyGoal.IsExceeded ? "#F43F5E" : dailyGoal.IsWarning ? "#F59E0B" : "#10B981";
             DailyGoalSummary = dailyGoal.IsExceeded
-                ? $"{AnalyticsService.FormatDuration(dailyGoal.UsedToday)} used today — exceeded {AnalyticsService.FormatDuration(dailyGoal.Limit)} daily target ({dailyGoal.PercentUsed:0}%)"
-                : $"{AnalyticsService.FormatDuration(dailyGoal.UsedToday)} of {AnalyticsService.FormatDuration(dailyGoal.Limit)} used today · {AnalyticsService.FormatDuration(dailyGoal.Remaining)} remaining";
+                ? $"{AnalyticsService.FormatDuration(dailyGoal.UsedToday)} used today (over {AnalyticsService.FormatDuration(dailyGoal.Limit)} daily target, {dailyGoal.PercentUsed:0}%)"
+                : $"{AnalyticsService.FormatDuration(dailyGoal.UsedToday)} of {AnalyticsService.FormatDuration(dailyGoal.Limit)} used today ({AnalyticsService.FormatDuration(dailyGoal.Remaining)} remaining)";
         }
         else
         {
             HasDailyGoal = false;
             DailyGoalPercent = 0;
             DailyGoalBadgeText = "No Target";
-            DailyGoalBarColor = "#6366F1";
-            DailyGoalSummary = "Set a personal daily screen time target to track your balance and get gentle alerts.";
+            DailyGoalBarColor = ThemeManager.Current.PreviewAccentHex;
+            DailyGoalSummary = "Set a daily target in Goals to track your screen time limit.";
         }
 
         // Top applications ranking list
@@ -215,19 +215,18 @@ public partial class DashboardViewModel : ObservableObject
         HasTopApplications = TopApplications.Count > 0;
 
         // Theme-aware chart styling
-        var currentTheme = ThemeManager.CurrentTheme;
-        var themeChanged = !string.Equals(_lastChartTheme, currentTheme, StringComparison.Ordinal);
-        _lastChartTheme = currentTheme;
+        var theme = ThemeManager.Current;
+        var themeChanged = !string.Equals(_lastChartTheme, theme.Key, StringComparison.Ordinal);
+        _lastChartTheme = theme.Key;
 
-        var isDark = ThemeManager.IsDark;
-        var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
-        var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
+        var labelPaint = new SolidColorPaint(theme.ChartLabel);
+        var gridPaint = new SolidColorPaint(theme.ChartGrid) { StrokeThickness = 1 };
 
         if (themeChanged)
         {
-            LegendTextPaint = new SolidColorPaint(isDark ? new SKColor(226, 232, 240) : new SKColor(51, 65, 85));
-            TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
-            TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
+            LegendTextPaint = new SolidColorPaint(theme.ChartLegend);
+            TooltipTextPaint = new SolidColorPaint(theme.ChartTooltipText);
+            TooltipBackgroundPaint = new SolidColorPaint(theme.ChartTooltipBg);
         }
 
         // 1. Hourly Screen Time Distribution (in-place value update -> zero flicker!)
@@ -247,7 +246,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "Active (min)",
                     Values = _hourlyActiveValues,
-                    Fill = new SolidColorPaint(new SKColor(99, 102, 241)),
+                    Fill = new SolidColorPaint(theme.ChartPrimary),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3
@@ -256,7 +255,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "Idle (min)",
                     Values = _hourlyIdleValues,
-                    Fill = new SolidColorPaint(new SKColor(245, 158, 11, 195)),
+                    Fill = new SolidColorPaint(theme.ChartIdle),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3
@@ -324,7 +323,7 @@ public partial class DashboardViewModel : ObservableObject
                 Name = "No usage yet",
                 Values = [1],
                 InnerRadius = 48,
-                Fill = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240))
+                Fill = new SolidColorPaint(theme.ChartGrid)
             });
         }
         BreakdownSeries = pieList.ToArray();
@@ -339,18 +338,18 @@ public partial class DashboardViewModel : ObservableObject
             {
                 Name = "Active (hrs)",
                 Values = trend.Select(t => t.ActiveHours).ToArray(),
-                Stroke = new SolidColorPaint(new SKColor(56, 189, 248)) { StrokeThickness = 3 },
-                Fill = new SolidColorPaint(new SKColor(56, 189, 248, 36)),
+                Stroke = new SolidColorPaint(theme.ChartSecondary) { StrokeThickness = 3 },
+                Fill = new SolidColorPaint(theme.ChartSecondary.WithAlpha(38)),
                 GeometrySize = SelectedTrendDays <= 14 ? 7 : 0,
-                GeometryFill = new SolidColorPaint(new SKColor(56, 189, 248)),
-                GeometryStroke = new SolidColorPaint(isDark ? new SKColor(21, 30, 47) : SKColors.White) { StrokeThickness = 2 },
+                GeometryFill = new SolidColorPaint(theme.ChartSecondary),
+                GeometryStroke = new SolidColorPaint(theme.ChartCardBg) { StrokeThickness = 2 },
                 LineSmoothness = 0.35
             },
             new LineSeries<double>
             {
                 Name = "Idle (hrs)",
                 Values = trend.Select(t => t.IdleHours).ToArray(),
-                Stroke = new SolidColorPaint(new SKColor(245, 158, 11, 200)) { StrokeThickness = 2 },
+                Stroke = new SolidColorPaint(theme.ChartIdle) { StrokeThickness = 2 },
                 Fill = null,
                 GeometrySize = 0,
                 LineSmoothness = 0.35
@@ -423,7 +422,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "This Week",
                     Values = _weeklyCurrentValues,
-                    Fill = new SolidColorPaint(new SKColor(16, 185, 129)),
+                    Fill = new SolidColorPaint(theme.ChartActive),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3
@@ -432,7 +431,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "Last Week",
                     Values = _weeklyPreviousValues,
-                    Fill = new SolidColorPaint(isDark ? new SKColor(71, 85, 105) : new SKColor(148, 163, 184)),
+                    Fill = new SolidColorPaint(theme.ChartLabel.WithAlpha(155)),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3

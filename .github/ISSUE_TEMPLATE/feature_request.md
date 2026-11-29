@@ -1,15 +1,15 @@
 ---
 name: Feature request
-about: Suggest an enhancement or digital wellness feature for ScreenTime
+about: Suggest a feature or improvement for ScreenTime
 title: "[Feature]: "
 labels: enhancement
 ---
 
-## Problem / Motivation
-What workflow or digital wellness insight would this improve?
+## Problem
+What is missing or hard to do right now?
 
-## Proposed Solution
-Describe the behavior or UI you would like to see.
+## Proposed solution
+Describe the change or behavior you want.
 
-## Privacy Consideration
-ScreenTime is strictly local and offline — please confirm your suggestion requires no cloud services, telemetry, or surveillance capabilities.
+## Privacy check
+ScreenTime runs locally and offline. Confirm that your proposal needs no cloud service, account, or telemetry.

@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        WindowChromeHelper.ApplyTitleBarTheme(this, ThemeManager.IsDark);
+        WindowChromeHelper.ApplyTitleBarTheme(this, ThemeManager.Current);
     }
 
     private void UpdateUiActivityState()
