@@ -13,18 +13,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ScreenTimeRepository _repository;
     private readonly ActivityTrackingEngine _engine;
-    private readonly GoalService _goalService;
-    private readonly TrayIconService _trayService;
     private readonly DispatcherTimer _uiRefreshTimer;
     private readonly DispatcherTimer _statusClockTimer;
-    private readonly DispatcherTimer _backgroundAlertTimer;
     private bool _isUiVisible = true;
     private bool _disposed;
 
     [ObservableProperty] private int _selectedTabIndex;
+    [ObservableProperty] private object? _currentViewModel;
     [ObservableProperty] private string _pageTitle = "Dashboard";
     [ObservableProperty] private string _pageSubtitle = DateTime.Now.ToString("dddd, MMMM d, yyyy");
-    [ObservableProperty] private string _themeToggleLabel = "Light Mode";
+    [ObservableProperty] private string _themeToggleLabel = "☀ Light";
 
     // Live sidebar tracking indicator
     [ObservableProperty] private string _trackingStatusText = "Tracking Active";
@@ -47,12 +45,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         GoalService goalService,
         ExportService exportService,
         WindowsStartupService startupService,
-        TrayIconService trayService)
+        int initialTabIndex = 0)
     {
         _repository = repository;
         _engine = engine;
-        _goalService = goalService;
-        _trayService = trayService;
 
         Dashboard = new DashboardViewModel(
             repository,
@@ -71,14 +67,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Goals = new GoalsViewModel(repository, goalService);
         Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied);
 
-        Settings.Load();
         SyncThemeButtonLabel();
 
         _engine.StatusChanged += OnEngineStatusChanged;
         _engine.DataUpdated += OnEngineDataUpdated;
-        _goalService.GoalAlertTriggered += OnGoalAlertTriggered;
 
-        // UI timers run ONLY while the main window is visible -> near-zero CPU/GPU when minimized to tray!
         _uiRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _uiRefreshTimer.Tick += (_, _) => RefreshVisibleTab();
         _uiRefreshTimer.Start();
@@ -87,12 +80,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _statusClockTimer.Tick += (_, _) => UpdateLiveStatus(_engine.GetStatusSnapshot());
         _statusClockTimer.Start();
 
-        // Lightweight background goal evaluator keeps notifications working even while minimized to tray.
-        _backgroundAlertTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _backgroundAlertTimer.Tick += (_, _) => EvaluateGoalAlerts();
-        _backgroundAlertTimer.Start();
-
-        RefreshAll();
+        _selectedTabIndex = Math.Clamp(initialTabIndex, 0, 4);
+        ApplySelectedTab(_selectedTabIndex);
+        UpdateLiveStatus(_engine.GetStatusSnapshot());
     }
 
     public void SetUiVisible(bool isVisible)
@@ -116,6 +106,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedTabIndexChanged(int value)
     {
+        ApplySelectedTab(value);
+    }
+
+    private void ApplySelectedTab(int value)
+    {
         PageTitle = value switch
         {
             0 => "Dashboard",
@@ -133,6 +128,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
             3 => "Personal daily screen time targets and per-app limits",
             4 => "Tracking behavior, startup, exclusions, and local storage",
             _ => string.Empty
+        };
+
+        CurrentViewModel = value switch
+        {
+            0 => Dashboard,
+            1 => AppHistory,
+            2 => Reports,
+            3 => Goals,
+            4 => Settings,
+            _ => Dashboard
         };
 
         RefreshVisibleTab();
@@ -166,9 +171,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.Theme = nextTheme;
         _repository.SaveSettings(s);
         ThemeManager.ApplyTheme(nextTheme);
-        Settings.Load();
         SyncThemeButtonLabel();
-        RefreshAll();
+        RefreshVisibleTab();
     }
 
     [RelayCommand]
@@ -182,16 +186,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             _engine.Pause();
         }
-        UpdateLiveStatus(_engine.GetStatusSnapshot());
-    }
-
-    public void RefreshAll()
-    {
-        _engine.FlushCurrentRecord();
-        Dashboard.Refresh();
-        AppHistory.Refresh();
-        Reports.Refresh();
-        Goals.Refresh();
         UpdateLiveStatus(_engine.GetStatusSnapshot());
     }
 
@@ -215,13 +209,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void OnAppExcludedFromHistory()
     {
         _engine.ApplySettings(_repository.LoadSettings());
-        Settings.Load();
-        Dashboard.Refresh();
+        RefreshVisibleTab();
     }
 
     private void RefreshVisibleTab()
     {
-        if (!_isUiVisible) return;
+        if (!_isUiVisible || _disposed) return;
 
         _engine.FlushCurrentRecord();
         switch (SelectedTabIndex)
@@ -234,17 +227,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void EvaluateGoalAlerts()
-    {
-        _engine.FlushCurrentRecord();
-        var s = _repository.LoadSettings();
-        _goalService.EvaluateAlerts(DateOnly.FromDateTime(DateTime.Now), s.EnableNotifications);
-    }
-
     private void OnSettingsApplied()
     {
         SyncThemeButtonLabel();
-        RefreshAll();
+        RefreshVisibleTab();
     }
 
     private void SyncThemeButtonLabel()
@@ -254,19 +240,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnEngineStatusChanged(object? sender, TrackingStatusSnapshot snapshot)
     {
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => UpdateLiveStatus(snapshot));
+        if (_disposed || !_isUiVisible) return;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (!_disposed) UpdateLiveStatus(snapshot);
+        });
     }
 
     private void OnEngineDataUpdated(object? sender, EventArgs e)
     {
-        if (!_isUiVisible) return;
+        if (_disposed || !_isUiVisible) return;
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(RefreshVisibleTab);
-    }
-
-    private void OnGoalAlertTriggered(object? sender, GoalAlertEventArgs e)
-    {
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
-            _trayService.ShowNotification(e.Title, e.Message, isWarning: e.IsExceeded));
     }
 
     private void UpdateLiveStatus(TrackingStatusSnapshot snap)
@@ -281,7 +265,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 TrackingStatusColor = "#10B981";
                 CurrentAppLabel = snap.CurrentApplicationName ?? "Desktop";
                 CurrentSessionElapsedText = FormatStopwatch(snap.CurrentSessionElapsed);
-                _trayService.UpdateStatus($"ScreenTime – {CurrentAppLabel}", isPaused: false);
                 break;
 
             case TrackingState.Idle:
@@ -289,7 +272,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 TrackingStatusColor = "#F59E0B";
                 CurrentAppLabel = "Inactive";
                 CurrentSessionElapsedText = FormatStopwatch(snap.CurrentIdleElapsed);
-                _trayService.UpdateStatus("ScreenTime – Idle", isPaused: false);
                 break;
 
             case TrackingState.Locked:
@@ -297,7 +279,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 TrackingStatusColor = "#6366F1";
                 CurrentAppLabel = "Paused while locked";
                 CurrentSessionElapsedText = "—";
-                _trayService.UpdateStatus("ScreenTime – Locked", isPaused: false);
                 break;
 
             case TrackingState.Paused:
@@ -305,7 +286,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 TrackingStatusColor = "#64748B";
                 CurrentAppLabel = "Tracking paused";
                 CurrentSessionElapsedText = "—";
-                _trayService.UpdateStatus("ScreenTime – Paused", isPaused: true);
                 break;
 
             default:
@@ -330,11 +310,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+
         _uiRefreshTimer.Stop();
         _statusClockTimer.Stop();
-        _backgroundAlertTimer.Stop();
         _engine.StatusChanged -= OnEngineStatusChanged;
         _engine.DataUpdated -= OnEngineDataUpdated;
-        _goalService.GoalAlertTriggered -= OnGoalAlertTriggered;
+
+        // Release chart series, paints, and observable collections immediately for GC.
+        CurrentViewModel = null;
+        Dashboard.HourlySeries = [];
+        Dashboard.BreakdownSeries = [];
+        Dashboard.TrendSeries = [];
+        Dashboard.WeeklySeries = [];
+        Dashboard.TopApplications.Clear();
+
+        AppHistory.DetailSeries = [];
+        AppHistory.Applications.Clear();
+        AppHistory.RecentSessions.Clear();
+        AppHistory.ComparisonRows.Clear();
+
+        Reports.ReportSeries = [];
+        Reports.PeriodTopApps.Clear();
+        Reports.SystemSessions.Clear();
     }
 }

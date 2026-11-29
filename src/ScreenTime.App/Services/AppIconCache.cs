@@ -12,6 +12,11 @@ public static class AppIconCache
 {
     private static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    public static void Clear()
+    {
+        Cache.Clear();
+    }
+
     public static ImageSource? GetIcon(string? executablePath)
     {
         if (string.IsNullOrWhiteSpace(executablePath))

@@ -2,6 +2,14 @@
 
 All notable changes to **ScreenTime** are documented in this file.
 
+## [1.0.1] - 2026-11-29
+
+### Performance & Memory Optimization
+- **On-Demand UI Lifecycle:** Closing the window to the system tray now destroys `MainWindow`, `MainViewModel`, WPF visual trees, and LiveCharts2/SkiaSharp surfaces completely and recreates them instantly when reopened.
+- **Ultra-Light Tray Startup:** Launching with `--minimized` skips instantiating `MainWindow`, `MainViewModel`, and SkiaSharp/LiveCharts2 assemblies entirely (~6 MB Working Set / ~15 MB Private Bytes).
+- **Lazy Tab Loading:** Replaced simultaneous 5-view rendering in `MainWindow.xaml` with a `ContentControl` so only the currently active tab's visual tree and charts occupy RAM.
+- **Aggressive Background Memory Trim:** Added `BackgroundMemoryOptimizer` (clears icon cache & SQLite pools, compacts Gen2/LOH, and trims OS working set via `SetProcessWorkingSetSizeEx` / `EmptyWorkingSet`) and configured Workstation GC with `RetainVMGarbageCollection=false`.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added

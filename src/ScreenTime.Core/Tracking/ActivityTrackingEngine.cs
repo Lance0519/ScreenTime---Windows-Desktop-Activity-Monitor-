@@ -645,7 +645,11 @@ public sealed class ActivityTrackingEngine : IDisposable
 
     private void RaiseStatusChanged()
     {
-        StatusChanged?.Invoke(this, GetStatusSnapshot());
+        var handler = StatusChanged;
+        if (handler is not null)
+        {
+            handler.Invoke(this, GetStatusSnapshot());
+        }
     }
 
     public void Dispose()

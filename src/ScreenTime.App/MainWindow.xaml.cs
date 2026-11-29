@@ -11,7 +11,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly ScreenTimeRepository _repository;
 
-    public bool AllowExit { get; set; }
+    public bool ExitAppOnClose { get; set; }
 
     public MainWindow(MainViewModel viewModel, ScreenTimeRepository repository)
     {
@@ -38,20 +38,17 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!AllowExit)
+        if (!ExitAppOnClose)
         {
             var settings = _repository.LoadSettings();
-            if (settings.MinimizeToTray)
+            if (!settings.MinimizeToTray)
             {
-                e.Cancel = true;
-                Hide();
-                return;
+                // User opted to exit completely on window close.
+                ExitAppOnClose = true;
             }
-
-            AllowExit = true;
-            base.OnClosing(e);
-            Application.Current.Shutdown(0);
-            return;
+            // When MinimizeToTray is enabled, allow the window to ACTUALLY close & dispose
+            // its WPF visual tree, D3D surface, and LiveCharts2 SkiaSharp memory;
+            // App stays alive in the system tray and recreates MainWindow on demand!
         }
 
         base.OnClosing(e);
