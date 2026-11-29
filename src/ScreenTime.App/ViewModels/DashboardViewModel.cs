@@ -87,6 +87,10 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private Axis[] _weeklyXAxes = [];
     [ObservableProperty] private Axis[] _weeklyYAxes = [];
 
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _legendTextPaint = new SolidColorPaint(new SKColor(226, 232, 240));
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipTextPaint = new SolidColorPaint(new SKColor(241, 245, 249));
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipBackgroundPaint = new SolidColorPaint(new SKColor(15, 23, 42, 242));
+
     public ObservableCollection<AppUsageRowVm> TopApplications { get; } = new();
 
     public DashboardViewModel(
@@ -219,6 +223,13 @@ public partial class DashboardViewModel : ObservableObject
         var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
         var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
 
+        if (themeChanged)
+        {
+            LegendTextPaint = new SolidColorPaint(isDark ? new SKColor(226, 232, 240) : new SKColor(51, 65, 85));
+            TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
+            TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
+        }
+
         // 1. Hourly Screen Time Distribution (in-place value update -> zero flicker!)
         for (var h = 0; h < 24; h++)
         {
@@ -283,11 +294,12 @@ public partial class DashboardViewModel : ObservableObject
         {
             var app = top6[i];
             var mins = Math.Round(app.TotalDuration.TotalMinutes, 1);
+            var shortName = app.DisplayName.Length > 18 ? app.DisplayName[..17] + "…" : app.DisplayName;
             pieList.Add(new PieSeries<double>
             {
-                Name = app.DisplayName,
+                Name = shortName,
                 Values = [Math.Max(0.1, mins)],
-                InnerRadius = 58,
+                InnerRadius = 48,
                 Fill = new SolidColorPaint(Palette[i % Palette.Length]),
                 ToolTipLabelFormatter = _ => $"{app.DisplayName}: {AnalyticsService.FormatDuration(app.TotalDuration)} ({app.PercentageOfActive:0.0}%)"
             });
@@ -300,7 +312,7 @@ public partial class DashboardViewModel : ObservableObject
             {
                 Name = "Other",
                 Values = [Math.Round(remainder, 1)],
-                InnerRadius = 58,
+                InnerRadius = 48,
                 Fill = new SolidColorPaint(Palette[6])
             });
         }
@@ -311,7 +323,7 @@ public partial class DashboardViewModel : ObservableObject
             {
                 Name = "No usage yet",
                 Values = [1],
-                InnerRadius = 58,
+                InnerRadius = 48,
                 Fill = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240))
             });
         }

@@ -39,6 +39,8 @@ public partial class AppHistoryViewModel : ObservableObject
     [ObservableProperty] private ISeries[] _detailSeries = [];
     [ObservableProperty] private Axis[] _detailXAxes = [];
     [ObservableProperty] private Axis[] _detailYAxes = [];
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipTextPaint = new SolidColorPaint(new SKColor(241, 245, 249));
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipBackgroundPaint = new SolidColorPaint(new SKColor(15, 23, 42, 242));
 
     // Day-to-day comparison
     [ObservableProperty] private DateTime _compareDateA = DateTime.Today.AddDays(-1);
@@ -256,6 +258,8 @@ public partial class AppHistoryViewModel : ObservableObject
         var isDark = ThemeManager.IsDark;
         var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
         var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
+        TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
+        TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
 
         DetailSeries =
         [

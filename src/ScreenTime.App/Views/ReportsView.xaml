@@ -86,6 +86,8 @@
                                         Series="{Binding ReportSeries}"
                                         XAxes="{Binding ReportXAxes}"
                                         YAxes="{Binding ReportYAxes}"
+                                        TooltipTextPaint="{Binding TooltipTextPaint}"
+                                        TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                         AnimationsSpeed="00:00:00.25"
                                         TooltipPosition="Top" />
                 </Grid>
@@ -141,8 +143,8 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="START" Binding="{Binding StartLocalDisplay}" Width="115" />
-                                <DataGridTextColumn Header="DURATION" Binding="{Binding DurationDisplay}" Width="80" FontWeight="SemiBold" />
+                                <DataGridTextColumn Header="START" Binding="{Binding StartLocalDisplay}" Width="134" />
+                                <DataGridTextColumn Header="DURATION" Binding="{Binding DurationDisplay}" Width="76" FontWeight="SemiBold" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>

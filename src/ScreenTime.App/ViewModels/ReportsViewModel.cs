@@ -32,6 +32,8 @@ public partial class ReportsViewModel : ObservableObject
     [ObservableProperty] private ISeries[] _reportSeries = [];
     [ObservableProperty] private Axis[] _reportXAxes = [];
     [ObservableProperty] private Axis[] _reportYAxes = [];
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipTextPaint = new SolidColorPaint(new SKColor(241, 245, 249));
+    [ObservableProperty] private LiveChartsCore.Painting.Paint _tooltipBackgroundPaint = new SolidColorPaint(new SKColor(15, 23, 42, 242));
 
     public ObservableCollection<AppUsageRowVm> PeriodTopApps { get; } = new();
     public ObservableCollection<SystemSessionRowVm> SystemSessions { get; } = new();
@@ -113,9 +115,11 @@ public partial class ReportsViewModel : ObservableObject
             _ => start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
         };
 
-        var isDark = ThemeManager.CurrentTheme == "Dark";
+        var isDark = ThemeManager.IsDark;
         var labelPaint = new SolidColorPaint(isDark ? new SKColor(148, 163, 184) : new SKColor(71, 85, 105));
-        var gridPaint = new SolidColorPaint(isDark ? new SKColor(36, 49, 73) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
+        var gridPaint = new SolidColorPaint(isDark ? new SKColor(35, 48, 74) : new SKColor(226, 232, 240)) { StrokeThickness = 1 };
+        TooltipTextPaint = new SolidColorPaint(isDark ? new SKColor(241, 245, 249) : new SKColor(15, 23, 42));
+        TooltipBackgroundPaint = new SolidColorPaint(isDark ? new SKColor(15, 23, 42, 242) : new SKColor(255, 255, 255, 245));
 
         if (SelectedPeriodIndex == 0)
         {

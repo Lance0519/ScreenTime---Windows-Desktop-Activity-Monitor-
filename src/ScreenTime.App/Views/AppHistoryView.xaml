@@ -170,26 +170,30 @@
                                             Series="{Binding DetailSeries}"
                                             XAxes="{Binding DetailXAxes}"
                                             YAxes="{Binding DetailYAxes}"
+                                            TooltipTextPaint="{Binding TooltipTextPaint}"
+                                            TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                             AnimationsSpeed="00:00:00.25"
                                             TooltipPosition="Top" />
 
                         <TextBlock Text="Recent Sessions" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,12,0,6" />
-                        <ItemsControl ItemsSource="{Binding RecentSessions}" MaxHeight="145">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,3">
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DurationDisplay}" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="12" />
-                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
-                                            <Run Text="{Binding DateDisplay, Mode=OneWay}" FontWeight="SemiBold" />
-                                            <Run Text="  " />
-                                            <Run Text="{Binding TimeRangeDisplay, Mode=OneWay}" />
-                                        </TextBlock>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                            <ItemsControl ItemsSource="{Binding RecentSessions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3.5">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DurationDisplay}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentPrimaryBrush}" FontSize="12" />
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                <Run Text="{Binding DateDisplay, Mode=OneWay}" FontWeight="SemiBold" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding TimeRangeDisplay, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </StackPanel>
                 </Border>
             </Grid>

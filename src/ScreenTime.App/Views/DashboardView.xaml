@@ -11,12 +11,12 @@
                     <StackPanel>
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintPrimaryBrush}">
-                                <Path Data="M12,6 V12 L16,14 M12,2 A10,10 0 1,0 22,12 A10,10 0 1,0 12,2 Z"
+                                <Path Data="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,7 V12 L15.5,14"
                                       Stroke="{DynamicResource AccentPrimaryBrush}" StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round" Width="15" Height="15" Stretch="Uniform" />
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" />
                             </Border>
                             <TextBlock Text="TODAY'S SCREEN TIME" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <TextBlock Text="{Binding TodayTotalDisplay}" FontSize="26" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,4" />
@@ -160,6 +160,8 @@
                                             Series="{Binding HourlySeries}"
                                             XAxes="{Binding HourlyXAxes}"
                                             YAxes="{Binding HourlyYAxes}"
+                                            TooltipTextPaint="{Binding TooltipTextPaint}"
+                                            TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                             AnimationsSpeed="00:00:00.25"
                                             TooltipPosition="Top" />
                     </Grid>
@@ -179,8 +181,12 @@
                         </StackPanel>
                         <lvc:PieChart Grid.Row="1"
                                       Series="{Binding BreakdownSeries}"
+                                      LegendTextPaint="{Binding LegendTextPaint}"
+                                      LegendTextSize="11.5"
+                                      TooltipTextPaint="{Binding TooltipTextPaint}"
+                                      TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                       AnimationsSpeed="00:00:00.25"
-                                      LegendPosition="Bottom" />
+                                      LegendPosition="Right" />
                     </Grid>
                 </Border>
             </Grid>
@@ -224,6 +230,8 @@
                                             XAxes="{Binding TrendXAxes}"
                                             YAxes="{Binding TrendYAxes}"
                                             Sections="{Binding TrendSections}"
+                                            TooltipTextPaint="{Binding TooltipTextPaint}"
+                                            TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                             AnimationsSpeed="00:00:00.25"
                                             TooltipPosition="Top" />
                     </Grid>
@@ -252,6 +260,8 @@
                                             Series="{Binding WeeklySeries}"
                                             XAxes="{Binding WeeklyXAxes}"
                                             YAxes="{Binding WeeklyYAxes}"
+                                            TooltipTextPaint="{Binding TooltipTextPaint}"
+                                            TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
                                             AnimationsSpeed="00:00:00.25"
                                             TooltipPosition="Top" />
                     </Grid>

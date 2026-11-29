@@ -29,7 +29,7 @@ public static class ThemeManager
             }
         }
 
-        var uri = new Uri($"Themes/{normalized}Theme.xaml", UriKind.Relative);
+        var uri = new Uri($"pack://application:,,,/ScreenTime;component/Themes/{normalized}Theme.xaml", UriKind.Absolute);
         dicts.Insert(0, new ResourceDictionary { Source = uri });
 
         foreach (Window win in app.Windows)
