@@ -12,6 +12,34 @@ A native, **100% offline** desktop activity monitor and digital wellness dashboa
 
 ---
 
+## Screenshots
+
+### Dashboard (Dark & Light Themes)
+
+![ScreenTime Dashboard - Dark Theme](docs/screenshots/dashboard-dark.png)
+
+<details>
+<summary>View Light Theme, App History, Reports, Goals &amp; Settings</summary>
+
+#### Dashboard — Light Theme
+![ScreenTime Dashboard - Light Theme](docs/screenshots/dashboard-light.png)
+
+#### Application History & Daily Comparison
+![ScreenTime Application History](docs/screenshots/app-history.png)
+
+#### Usage Reports & System Power/Lock Sessions
+![ScreenTime Usage Reports](docs/screenshots/reports.png)
+
+#### Screen Time Goals & Per-Application Limits
+![ScreenTime Goals](docs/screenshots/goals.png)
+
+#### Settings & Local Storage
+![ScreenTime Settings](docs/screenshots/settings.png)
+
+</details>
+
+---
+
 ## Core Capabilities
 
 | Area | Highlights |
@@ -53,6 +81,8 @@ ScreenTime/
 ├── .github/
 │   ├── workflows/ci.yml              # GitHub Actions CI: build, test & publish win-x64 artifact
 │   └── ISSUE_TEMPLATE/               # Bug report & feature request templates
+├── docs/
+│   └── screenshots/                  # Dark/Light Dashboard, App History, Reports, Goals & Settings
 ├── src/
 │   ├── ScreenTime.Core/              # SQLite database, Win32 tracking engine, analytics, goals & export
 │   └── ScreenTime.App/               # WPF UI, Dark/Light themes, LiveCharts2 dashboards & system tray
