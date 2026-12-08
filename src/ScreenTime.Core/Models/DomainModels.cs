@@ -38,6 +38,7 @@ public sealed class ApplicationInfo
     public DateTime FirstSeenUtc { get; set; }
     public DateTime LastSeenUtc { get; set; }
     public bool IsExcluded { get; set; }
+    public string Category { get; set; } = "Other";
 }
 
 public sealed class ActivityRecord
@@ -48,6 +49,7 @@ public sealed class ActivityRecord
     public string? ExecutableName { get; set; }
     public string? DisplayName { get; set; }
     public string? ExecutablePath { get; set; }
+    public string? Category { get; set; }
     public DateTime StartUtc { get; set; }
     public DateTime EndUtc { get; set; }
     public double DurationSeconds { get; set; }
@@ -95,4 +97,8 @@ public sealed class AppSettings
     public string Theme { get; set; } = "Dark";
     public List<string> CustomExcludedExecutables { get; set; } = new();
     public int MergeShortGapSeconds { get; set; } = 3;
+    public bool BreakReminderEnabled { get; set; } = false;
+    public int BreakReminderIntervalMinutes { get; set; } = 45;
+    public int BreakResetIdleMinutes { get; set; } = 2;
+    public string BreakReminderMessage { get; set; } = "Time to rest your eyes, stretch, and hydrate.";
 }

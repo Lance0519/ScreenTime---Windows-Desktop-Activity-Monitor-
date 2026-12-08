@@ -12,7 +12,6 @@
     <Product>ScreenTime</Product>
     <Company>ScreenTime</Company>
     <Description>Windows Desktop Activity Monitor &amp; Digital Wellness Dashboard</Description>
-    <Version>1.0.0</Version>
     <ApplicationIcon>Assets\ScreenTime.ico</ApplicationIcon>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>

@@ -2,6 +2,22 @@
 
 All notable changes to ScreenTime are listed here.
 
+## [1.3.0] - 2026-12-08
+
+### Added
+- Break Reminders in Goals with configurable interval presets (`20m`, `45m`, `60m`, `90m`), custom reminder message, live continuous active stretch progress, manual reset, and automatic reset after idle or lock breaks.
+- App Categories (`Development`, `Productivity`, `Browsing`, `Communication`, `Design`, `Media & Games`, `System`, `Other`) with automatic categorization, Dashboard Time by Category breakdown, App History category filtering, and one-click per-app re-categorization.
+- In-app **What's New** tab (`Ctrl+6`) displaying structured release history and update highlights.
+- Bounded rolling diagnostic logging (`%LocalAppData%\ScreenTime\logs\screentime.log`) and global unhandled exception capture.
+
+### Changed
+- Added SQLite `EndUtc` and `SessionGroupId` indexes, per-connection `PRAGMA synchronous = NORMAL`, private WAL cache mode, SQL-level daily duration aggregates, schema `user_version` migration, and `VACUUM` on history clear.
+
+### Fixed
+- Resuming from sleep while on the Windows Lock Screen now stays in `Locked` state until unlock.
+- Elevated/protected fallback apps group under stable title-derived identities (`protected-<app>.app`) instead of fragmenting by PID.
+- Daily goal notification state now persists across restarts; Dashboard overnight rollover works after sleep/wake; CSV export neutralizes formula injection; Settings preserves polling/gap preferences and syncs Windows startup state from the registry.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

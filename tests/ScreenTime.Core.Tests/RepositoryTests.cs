@@ -145,6 +145,73 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(themeKey, loaded.Theme);
     }
 
+    [Fact]
+    public void Database_CreatesPerformanceIndexesAndUserVersion()
+    {
+        using var conn = _db.CreateConnection();
+        using var versionCmd = conn.CreateCommand();
+        versionCmd.CommandText = "PRAGMA user_version;";
+        var version = Convert.ToInt32(versionCmd.ExecuteScalar());
+        Assert.True(version >= 1);
+
+        using var idxCmd = conn.CreateCommand();
+        idxCmd.CommandText = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ActivityRecords';";
+        var indexes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var r = idxCmd.ExecuteReader();
+        while (r.Read())
+        {
+            indexes.Add(r.GetString(0));
+        }
+
+        Assert.Contains("IX_ActivityRecords_EndUtc", indexes);
+        Assert.Contains("IX_ActivityRecords_SessionGroup", indexes);
+    }
+
+    [Fact]
+    public void GetDailyDurationTotals_AggregatesActiveAndIdleAndExcludesExcludedApps()
+    {
+        var t0 = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc);
+        var code = _repo.UpsertApplication("code.exe", "VS Code", null, t0);
+        var hidden = _repo.UpsertApplication("hidden.exe", "Hidden", null, t0);
+        _repo.SetApplicationExcluded(hidden.Id, true);
+
+        _repo.RecordActivityInterval(ActivityKind.Active, code.Id, t0, t0.AddMinutes(30), "g1");
+        _repo.RecordActivityInterval(ActivityKind.Active, hidden.Id, t0.AddMinutes(30), t0.AddMinutes(50), "g2");
+        _repo.RecordActivityInterval(ActivityKind.Idle, null, t0.AddMinutes(50), t0.AddMinutes(60), "g3");
+
+        var totals = _repo.GetDailyDurationTotals(new DateOnly(2026, 5, 10), new DateOnly(2026, 5, 10));
+        Assert.True(totals.TryGetValue("2026-05-10", out var dayTotals));
+        Assert.Equal(1800, dayTotals.ActiveSeconds, precision: 1);
+        Assert.Equal(600, dayTotals.IdleSeconds, precision: 1);
+    }
+
+    [Fact]
+    public void Settings_RoundTripsBreakReminderOptions_AndApplicationCategoriesUpdate()
+    {
+        var s = new AppSettings
+        {
+            BreakReminderEnabled = true,
+            BreakReminderIntervalMinutes = 30,
+            BreakResetIdleMinutes = 5,
+            BreakReminderMessage = "Stand up and stretch!"
+        };
+        _repo.SaveSettings(s);
+        var loaded = _repo.LoadSettings();
+
+        Assert.True(loaded.BreakReminderEnabled);
+        Assert.Equal(30, loaded.BreakReminderIntervalMinutes);
+        Assert.Equal(5, loaded.BreakResetIdleMinutes);
+        Assert.Equal("Stand up and stretch!", loaded.BreakReminderMessage);
+
+        var t0 = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc);
+        var code = _repo.UpsertApplication("code.exe", "Visual Studio Code", null, t0);
+        Assert.Equal("Development", code.Category);
+
+        _repo.SetApplicationCategory(code.Id, "Productivity");
+        var updated = _repo.GetAllApplications().Single(a => a.Id == code.Id);
+        Assert.Equal("Productivity", updated.Category);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

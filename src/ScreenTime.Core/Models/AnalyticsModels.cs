@@ -13,6 +13,16 @@ public sealed class DailyOverview
     public ApplicationUsageSummary? MostUsedApplication { get; set; }
     public List<HourlyBucket> HourlyDistribution { get; set; } = new();
     public List<ApplicationUsageSummary> TopApplications { get; set; } = new();
+    public List<CategoryUsageSummary> CategoryBreakdown { get; set; } = new();
+}
+
+public sealed class CategoryUsageSummary
+{
+    public string Category { get; set; } = "Other";
+    public string ColorHex { get; set; } = "#94A3B8";
+    public TimeSpan TotalDuration { get; set; }
+    public double PercentageOfActive { get; set; }
+    public int ApplicationCount { get; set; }
 }
 
 public sealed class HourlyBucket
@@ -31,6 +41,7 @@ public sealed class ApplicationUsageSummary
     public string ExecutableName { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string? ExecutablePath { get; set; }
+    public string Category { get; set; } = "Other";
     public TimeSpan TotalDuration { get; set; }
     public int SessionCount { get; set; }
     public DateTime? FirstUsedLocal { get; set; }
@@ -109,6 +120,14 @@ public sealed class GoalAlertEventArgs : EventArgs
     public required string Message { get; init; }
 }
 
+public sealed class BreakReminderEventArgs : EventArgs
+{
+    public required TimeSpan ContinuousActiveDuration { get; init; }
+    public required int IntervalMinutes { get; init; }
+    public required string Title { get; init; }
+    public required string Message { get; init; }
+}
+
 public sealed class TrackingStatusSnapshot
 {
     public TrackingState State { get; init; }
@@ -116,5 +135,6 @@ public sealed class TrackingStatusSnapshot
     public string? CurrentExecutableName { get; init; }
     public TimeSpan CurrentSessionElapsed { get; init; }
     public TimeSpan CurrentIdleElapsed { get; init; }
+    public TimeSpan ContinuousActiveStreak { get; init; }
     public DateTime UpdatedUtc { get; init; }
 }

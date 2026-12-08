@@ -43,7 +43,7 @@ $desktopShortcut.Save()
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ScreenTime"
 New-Item -Path $uninstallKey -Force | Out-Null
 Set-ItemProperty -Path $uninstallKey -Name "DisplayName" -Value "ScreenTime"
-Set-ItemProperty -Path $uninstallKey -Name "DisplayVersion" -Value "1.0.0"
+Set-ItemProperty -Path $uninstallKey -Name "DisplayVersion" -Value "1.3.0"
 Set-ItemProperty -Path $uninstallKey -Name "Publisher" -Value "ScreenTime"
 Set-ItemProperty -Path $uninstallKey -Name "InstallLocation" -Value $installDir
 Set-ItemProperty -Path $uninstallKey -Name "DisplayIcon" -Value $exePath

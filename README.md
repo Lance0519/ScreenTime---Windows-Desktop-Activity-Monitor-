@@ -86,7 +86,7 @@ ScreenTime/
 │   ├── ScreenTime.Core/              # SQLite layer, Win32 tracker, analytics, goals, export
 │   └── ScreenTime.App/               # WPF views, 6 themes, LiveCharts2 charts, system tray
 ├── tests/
-│   └── ScreenTime.Core.Tests/        # 19 xUnit tests for tracking, storage, and analytics
+│   └── ScreenTime.Core.Tests/        # 34 xUnit tests for tracking, storage, and analytics
 ├── installer/
 │   ├── publish.ps1                   # Self-contained ReadyToRun win-x64 publish script
 │   ├── ScreenTime.iss                # Inno Setup 6 installer script
@@ -129,7 +129,7 @@ This publishes a self-contained 64-bit build to `%LocalAppData%\Programs\ScreenT
 powershell -ExecutionPolicy Bypass -File .\installer\publish.ps1 -BuildInnoInstaller
 ```
 
-This compiles `dist\installer\ScreenTime-Setup-1.0.0-win-x64.exe`.
+This compiles `dist\installer\ScreenTime-Setup-1.3.0-win-x64.exe`.
 
 ## License
 

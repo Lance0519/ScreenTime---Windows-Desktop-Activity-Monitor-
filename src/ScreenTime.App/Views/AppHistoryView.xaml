@@ -43,6 +43,12 @@
                         <DatePicker SelectedDate="{Binding EndDate}" />
                     </StackPanel>
 
+                    <StackPanel Width="165" Margin="0,0,12,4">
+                        <TextBlock Text="Category" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding CategoryFilterOptions}" SelectedItem="{Binding SelectedCategoryFilter}"
+                                  Style="{StaticResource ModernComboBoxStyle}" />
+                    </StackPanel>
+
                     <StackPanel Width="190" Margin="0,0,12,4">
                         <TextBlock Text="Sort By" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                         <ComboBox ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SelectedSortIndex}"
@@ -107,7 +113,17 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="USAGE" Binding="{Binding DurationDisplay}" Width="90" FontWeight="SemiBold" />
+                                <DataGridTemplateColumn Header="CATEGORY" Width="118">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}"
+                                                    CornerRadius="6" Padding="7,2.5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Category}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="USAGE" Binding="{Binding DurationDisplay}" Width="84" FontWeight="SemiBold" />
                                 <DataGridTextColumn Header="SHARE" Binding="{Binding PercentageDisplay}" Width="72" />
                                 <DataGridTextColumn Header="SESSIONS" Binding="{Binding SessionCount}" Width="76" />
                                 <DataGridTextColumn Header="LAST USED" Binding="{Binding LastUsedDisplay}" Width="118" />
@@ -135,6 +151,16 @@
                                 <TextBlock Text="{Binding DetailExecutable}" FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
                             </StackPanel>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,0,0,12" Visibility="{Binding HasSelectedApp, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Category" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox ItemsSource="{Binding EditableCategories}"
+                                      SelectedItem="{Binding DetailCategory}"
+                                      Width="165"
+                                      HorizontalAlignment="Left"
+                                      Style="{StaticResource ModernComboBoxStyle}" />
                         </DockPanel>
 
                         <UniformGrid Columns="2" Margin="0,0,0,12">

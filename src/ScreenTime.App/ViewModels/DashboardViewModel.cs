@@ -34,6 +34,7 @@ public partial class DashboardViewModel : ObservableObject
     private int _lastTrendDays = -1;
     private bool _hourlyInitialized;
     private bool _weeklyInitialized;
+    private bool _followToday = true;
 
     private readonly ObservableCollection<double> _hourlyActiveValues = new(new double[24]);
     private readonly ObservableCollection<double> _hourlyIdleValues = new(new double[24]);
@@ -72,6 +73,7 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _weeklySummarySubtitle = "This week vs last week";
     [ObservableProperty] private int _selectedTrendDays = 7;
     [ObservableProperty] private bool _hasTopApplications;
+    [ObservableProperty] private bool _hasCategories;
 
     [ObservableProperty] private ISeries[] _hourlySeries = [];
     [ObservableProperty] private Axis[] _hourlyXAxes = [];
@@ -93,6 +95,7 @@ public partial class DashboardViewModel : ObservableObject
 
     public ObservableCollection<AppUsageRowVm> TopApplications { get; } = new();
     public ObservableCollection<BreakdownLegendItemVm> BreakdownLegend { get; } = new();
+    public ObservableCollection<CategoryUsageRowVm> CategoryBreakdown { get; } = new();
 
     public DashboardViewModel(
         ScreenTimeRepository repository,
@@ -124,12 +127,14 @@ public partial class DashboardViewModel : ObservableObject
             candidate = today;
         }
         SelectedDate = candidate;
+        _followToday = candidate == today;
         Refresh();
     }
 
     [RelayCommand]
     private void JumpToToday()
     {
+        _followToday = true;
         SelectedDate = DateOnly.FromDateTime(DateTime.Now);
         Refresh();
     }
@@ -152,14 +157,15 @@ public partial class DashboardViewModel : ObservableObject
     public void Refresh()
     {
         var realToday = DateOnly.FromDateTime(DateTime.Now);
-        // Automatically roll forward if user was on Today across midnight.
-        if (IsViewingToday && SelectedDate < realToday && (realToday.DayNumber - SelectedDate.DayNumber) == 1 && DateTime.Now.Hour == 0 && DateTime.Now.Minute < 2)
+        // Automatically roll forward whenever the user was following Today (including overnight sleep/wake).
+        if (_followToday && SelectedDate != realToday)
         {
             SelectedDate = realToday;
         }
         if (SelectedDate > realToday)
         {
             SelectedDate = realToday;
+            _followToday = true;
         }
 
         var targetDate = SelectedDate;
@@ -184,7 +190,7 @@ public partial class DashboardViewModel : ObservableObject
         var priorDayOverview = _analytics.GetDailyOverview(targetDate.AddDays(-1));
         var trend = _analytics.GetDailyTrend(targetDate, SelectedTrendDays);
         var weekly = _analytics.GetWeeklyComparison(targetDate);
-        var goals = _goalService.GetGoalProgressForDate(targetDate);
+        var goals = _goalService.GetGoalProgressForDate(targetDate, overview);
         var dailyGoal = goals.FirstOrDefault(g => g.Goal.GoalType == GoalType.DailyTotal && g.Goal.IsEnabled);
 
         // Overview Cards
@@ -257,6 +263,20 @@ public partial class DashboardViewModel : ObservableObject
             DailyGoalSummary = "Set a daily target in Goals to track your screen time limit.";
         }
 
+        CategoryBreakdown.Clear();
+        foreach (var cat in overview.CategoryBreakdown)
+        {
+            CategoryBreakdown.Add(new CategoryUsageRowVm
+            {
+                Category = cat.Category,
+                ColorHex = cat.ColorHex,
+                DurationDisplay = AnalyticsService.FormatDuration(cat.TotalDuration),
+                Percentage = cat.PercentageOfActive,
+                AppsCountDisplay = cat.ApplicationCount == 1 ? "1 app" : $"{cat.ApplicationCount} apps"
+            });
+        }
+        HasCategories = CategoryBreakdown.Count > 0;
+
         // Top applications ranking list (uses active theme's series palette!)
         var seriesHex = theme.SeriesHex;
         var seriesColors = theme.SeriesColors;
@@ -272,6 +292,7 @@ public partial class DashboardViewModel : ObservableObject
                 DisplayName = app.DisplayName,
                 ExecutableName = app.ExecutableName,
                 ExecutablePath = app.ExecutablePath,
+                Category = app.Category,
                 TotalDuration = app.TotalDuration,
                 SessionCount = app.SessionCount,
                 Percentage = app.PercentageOfActive,

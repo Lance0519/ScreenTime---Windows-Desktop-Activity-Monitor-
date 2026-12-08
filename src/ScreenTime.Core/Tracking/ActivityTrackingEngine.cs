@@ -12,6 +12,7 @@ public sealed class ActivityTrackingEngine : IDisposable
     private readonly ApplicationNameResolver _nameResolver;
     private readonly IClock _clock;
     private readonly bool _hookSystemEvents;
+    private readonly Action<string, Exception>? _onError;
 
     private readonly object _sync = new();
     private readonly Dictionary<string, (ApplicationInfo App, DateTime LastDbSyncUtc)> _appCache = new(StringComparer.OrdinalIgnoreCase);
@@ -19,6 +20,7 @@ public sealed class ActivityTrackingEngine : IDisposable
     private Timer? _timer;
     private bool _disposed;
     private bool _isRunning;
+    private bool _isSessionLocked;
     private int _foregroundPollQueued;
 
     private AppSettings _settings;
@@ -42,10 +44,16 @@ public sealed class ActivityTrackingEngine : IDisposable
     // Open system session cursor (Awake / Locked / Sleeping)
     private long _currentSystemSessionId;
 
+    // Continuous active stretch tracking for break reminders
+    private DateTime? _continuousActiveStartUtc;
+    private DateTime? _breakPauseStartUtc;
+    private DateTime? _lastBreakReminderUtc;
+
     private const int CheckpointSeconds = 10;
 
     public event EventHandler<TrackingStatusSnapshot>? StatusChanged;
     public event EventHandler? DataUpdated;
+    public event EventHandler<BreakReminderEventArgs>? BreakReminderTriggered;
 
     public ActivityTrackingEngine(
         ScreenTimeRepository repository,
@@ -53,7 +61,8 @@ public sealed class ActivityTrackingEngine : IDisposable
         IIdleTimeProvider? idleProvider = null,
         ApplicationNameResolver? nameResolver = null,
         IClock? clock = null,
-        bool hookSystemEvents = true)
+        bool hookSystemEvents = true,
+        Action<string, Exception>? onError = null)
     {
         _repository = repository;
         _foregroundProvider = foregroundProvider ?? new WindowsForegroundWindowProvider();
@@ -61,6 +70,7 @@ public sealed class ActivityTrackingEngine : IDisposable
         _nameResolver = nameResolver ?? new ApplicationNameResolver();
         _clock = clock ?? new SystemClock();
         _hookSystemEvents = hookSystemEvents;
+        _onError = onError;
         _settings = _repository.LoadSettings();
     }
 
@@ -78,6 +88,10 @@ public sealed class ActivityTrackingEngine : IDisposable
                 ? now - _currentIntervalStartUtc
                 : TimeSpan.Zero;
 
+            var streak = _state == TrackingState.Active && _continuousActiveStartUtc.HasValue && now > _continuousActiveStartUtc.Value
+                ? now - _continuousActiveStartUtc.Value
+                : TimeSpan.Zero;
+
             return new TrackingStatusSnapshot
             {
                 State = _state,
@@ -85,6 +99,7 @@ public sealed class ActivityTrackingEngine : IDisposable
                 CurrentExecutableName = _state == TrackingState.Active ? _currentExeName : null,
                 CurrentSessionElapsed = _state == TrackingState.Active ? elapsed : TimeSpan.Zero,
                 CurrentIdleElapsed = _state == TrackingState.Idle ? elapsed : TimeSpan.Zero,
+                ContinuousActiveStreak = streak,
                 UpdatedUtc = now
             };
         }
@@ -107,6 +122,9 @@ public sealed class ActivityTrackingEngine : IDisposable
             _state = TrackingState.Active;
             _lastTickUtc = now;
             _lastCheckpointUtc = now;
+            _continuousActiveStartUtc = now;
+            _breakPauseStartUtc = null;
+            _lastBreakReminderUtc = null;
             _isRunning = true;
 
             if (_hookSystemEvents)
@@ -164,6 +182,7 @@ public sealed class ActivityTrackingEngine : IDisposable
 
             var now = _clock.UtcNow;
             FinalizeOpenRecordInternal(now);
+            _breakPauseStartUtc ??= now;
             _state = TrackingState.Paused;
         }
 
@@ -208,6 +227,19 @@ public sealed class ActivityTrackingEngine : IDisposable
         {
             _appCache.Clear();
         }
+    }
+
+    public void ResetBreakTimer()
+    {
+        lock (_sync)
+        {
+            var now = _clock.UtcNow;
+            _continuousActiveStartUtc = _state == TrackingState.Active ? now : null;
+            _breakPauseStartUtc = null;
+            _lastBreakReminderUtc = null;
+        }
+
+        RaiseStatusChanged();
     }
 
     /// <summary>
@@ -263,6 +295,7 @@ public sealed class ActivityTrackingEngine : IDisposable
     {
         bool dataChanged = false;
         bool stateOrAppChanged = false;
+        BreakReminderEventArgs? breakReminder = null;
 
         lock (_sync)
         {
@@ -283,6 +316,9 @@ public sealed class ActivityTrackingEngine : IDisposable
                 EndCurrentSystemSessionInternal("DetectedSleepGap", _lastTickUtc);
                 _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Awake, "DetectedResume", now);
                 _state = TrackingState.Active;
+                _continuousActiveStartUtc = now;
+                _breakPauseStartUtc = null;
+                _lastBreakReminderUtc = null;
                 dataChanged = true;
             }
 
@@ -299,6 +335,7 @@ public sealed class ActivityTrackingEngine : IDisposable
             else
             {
                 dataChanged |= HandleActiveTickInternal(now, idleDuration);
+                breakReminder = EvaluateBreakReminderInternal(now);
             }
 
             stateOrAppChanged = prevState != _state || !string.Equals(prevExe, _currentExeName, StringComparison.OrdinalIgnoreCase);
@@ -312,12 +349,17 @@ public sealed class ActivityTrackingEngine : IDisposable
         {
             DataUpdated?.Invoke(this, EventArgs.Empty);
         }
+        if (breakReminder is not null)
+        {
+            BreakReminderTriggered?.Invoke(this, breakReminder);
+        }
     }
 
     public void HandleSessionLocked()
     {
         lock (_sync)
         {
+            _isSessionLocked = true;
             if (!_isRunning || _state == TrackingState.Locked)
             {
                 return;
@@ -327,6 +369,7 @@ public sealed class ActivityTrackingEngine : IDisposable
             FinalizeOpenRecordInternal(now);
             EndCurrentSystemSessionInternal("Locked", now);
             _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Locked, "Locked", now);
+            _breakPauseStartUtc ??= now;
             _state = TrackingState.Locked;
         }
 
@@ -338,6 +381,7 @@ public sealed class ActivityTrackingEngine : IDisposable
     {
         lock (_sync)
         {
+            _isSessionLocked = false;
             if (!_isRunning)
             {
                 return;
@@ -370,6 +414,7 @@ public sealed class ActivityTrackingEngine : IDisposable
             FinalizeOpenRecordInternal(now);
             EndCurrentSystemSessionInternal("Sleep", now);
             _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Sleeping, "Sleep", now);
+            _breakPauseStartUtc ??= now;
             _state = TrackingState.Sleeping;
         }
 
@@ -388,11 +433,23 @@ public sealed class ActivityTrackingEngine : IDisposable
 
             var now = _clock.UtcNow;
             EndCurrentSystemSessionInternal("Resume", now);
-            _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Awake, "Resume", now);
             _lastTickUtc = now;
-            if (_state != TrackingState.Paused)
+
+            if (_isSessionLocked)
             {
-                _state = TrackingState.Active;
+                _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Locked, "ResumeWhileLocked", now);
+                if (_state != TrackingState.Paused)
+                {
+                    _state = TrackingState.Locked;
+                }
+            }
+            else
+            {
+                _currentSystemSessionId = _repository.StartSystemSession(SystemSessionKind.Awake, "Resume", now);
+                if (_state != TrackingState.Paused)
+                {
+                    _state = TrackingState.Active;
+                }
             }
         }
 
@@ -434,6 +491,7 @@ public sealed class ActivityTrackingEngine : IDisposable
 
         _state = TrackingState.Idle;
         _ignoredSinceUtc = null;
+        _breakPauseStartUtc ??= idleStartUtc;
         _currentSessionGroupId = Guid.NewGuid().ToString("N");
         _currentRecordKind = ActivityKind.Idle;
         _currentAppId = null;
@@ -472,6 +530,22 @@ public sealed class ActivityTrackingEngine : IDisposable
             ResetOpenRecordCursor();
             _state = TrackingState.Active;
             changed = true;
+        }
+
+        if (_breakPauseStartUtc.HasValue)
+        {
+            var breakDuration = nowUtc - _breakPauseStartUtc.Value;
+            var requiredBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.BreakResetIdleMinutes, 1, 30));
+            if (breakDuration >= requiredBreak)
+            {
+                _continuousActiveStartUtc = nowUtc;
+                _lastBreakReminderUtc = null;
+            }
+            _breakPauseStartUtc = null;
+        }
+        else if (_continuousActiveStartUtc is null)
+        {
+            _continuousActiveStartUtc = nowUtc;
         }
 
         var fg = _foregroundProvider.GetForegroundApp();
@@ -585,6 +659,40 @@ public sealed class ActivityTrackingEngine : IDisposable
         _ignoredSinceUtc = null;
     }
 
+    private BreakReminderEventArgs? EvaluateBreakReminderInternal(DateTime nowUtc)
+    {
+        if (!_settings.BreakReminderEnabled || !_settings.EnableNotifications || _state != TrackingState.Active || !_continuousActiveStartUtc.HasValue)
+        {
+            return null;
+        }
+
+        var intervalMinutes = Math.Clamp(_settings.BreakReminderIntervalMinutes, 5, 240);
+        var interval = TimeSpan.FromMinutes(intervalMinutes);
+        var streak = nowUtc - _continuousActiveStartUtc.Value;
+        if (streak < interval)
+        {
+            return null;
+        }
+
+        if (_lastBreakReminderUtc.HasValue && (nowUtc - _lastBreakReminderUtc.Value) < interval)
+        {
+            return null;
+        }
+
+        _lastBreakReminderUtc = nowUtc;
+        var msg = string.IsNullOrWhiteSpace(_settings.BreakReminderMessage)
+            ? "Time to rest your eyes, stretch, and hydrate."
+            : _settings.BreakReminderMessage.Trim();
+
+        return new BreakReminderEventArgs
+        {
+            ContinuousActiveDuration = streak,
+            IntervalMinutes = intervalMinutes,
+            Title = $"Time for a break ({(int)Math.Round(streak.TotalMinutes)}m active)",
+            Message = msg
+        };
+    }
+
     private void EndCurrentSystemSessionInternal(string endReason, DateTime endUtc)
     {
         if (_currentSystemSessionId > 0)
@@ -600,9 +708,10 @@ public sealed class ActivityTrackingEngine : IDisposable
         {
             PollOnce();
         }
-        catch
+        catch (Exception ex)
         {
             // Keep background monitoring resilient against transient OS or process query errors.
+            _onError?.Invoke("ActivityTrackingEngine.PollOnce", ex);
         }
     }
 

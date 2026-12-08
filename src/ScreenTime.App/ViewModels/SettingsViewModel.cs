@@ -76,7 +76,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         var s = _repository.LoadSettings();
         IdleThresholdMinutes = Math.Clamp((int)Math.Round(s.IdleThresholdSeconds / 60.0), 1, 60);
-        StartWithWindows = _startupService.IsEnabled() || s.StartWithWindows;
+        StartWithWindows = _startupService.IsEnabled();
         MinimizeToTray = s.MinimizeToTray;
         EnableNotifications = s.EnableNotifications;
         SyncSelectedTheme(s.Theme);
@@ -140,16 +140,21 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SaveSettings()
     {
+        var existing = _repository.LoadSettings();
         var updated = new AppSettings
         {
             IdleThresholdSeconds = Math.Clamp(IdleThresholdMinutes, 1, 60) * 60,
-            PollingIntervalMs = 1000,
+            PollingIntervalMs = existing.PollingIntervalMs,
             StartWithWindows = StartWithWindows,
             MinimizeToTray = MinimizeToTray,
             EnableNotifications = EnableNotifications,
             Theme = SelectedThemeKey,
             CustomExcludedExecutables = CustomExclusions.ToList(),
-            MergeShortGapSeconds = 3
+            MergeShortGapSeconds = existing.MergeShortGapSeconds,
+            BreakReminderEnabled = existing.BreakReminderEnabled,
+            BreakReminderIntervalMinutes = existing.BreakReminderIntervalMinutes,
+            BreakResetIdleMinutes = existing.BreakResetIdleMinutes,
+            BreakReminderMessage = existing.BreakReminderMessage
         };
 
         _repository.SaveSettings(updated);

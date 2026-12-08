@@ -148,6 +148,79 @@ public sealed class AnalyticsAndGoalsTests : IDisposable
         }
     }
 
+    [Fact]
+    public void GoalService_PersistsAlertStateAcrossRestarts_AndResetsNextDay()
+    {
+        var day1 = new DateOnly(2026, 6, 10);
+        var day2 = new DateOnly(2026, 6, 11);
+        var t1 = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc);
+        var t2 = new DateTime(2026, 6, 11, 10, 0, 0, DateTimeKind.Utc);
+        var code = _repo.UpsertApplication("code.exe", "VS Code", null, t1);
+
+        _repo.UpsertGoal(new ScreenTimeGoal { GoalType = GoalType.DailyTotal, DailyLimitMinutes = 30, IsEnabled = true });
+        _repo.RecordActivityInterval(ActivityKind.Active, code.Id, t1, t1.AddMinutes(40), "d1");
+        _repo.RecordActivityInterval(ActivityKind.Active, code.Id, t2, t2.AddMinutes(40), "d2");
+
+        var firstRunAlerts = 0;
+        _goals.GoalAlertTriggered += (_, _) => firstRunAlerts++;
+        _goals.EvaluateAlerts(day1, notificationsEnabled: true);
+        Assert.Equal(1, firstRunAlerts);
+
+        // Simulate app restart with a fresh GoalService instance on the same day -> must NOT re-alert
+        var restartedGoals = new GoalService(_repo, _analytics);
+        var restartedAlerts = 0;
+        restartedGoals.GoalAlertTriggered += (_, _) => restartedAlerts++;
+        restartedGoals.EvaluateAlerts(day1, notificationsEnabled: true);
+        Assert.Equal(0, restartedAlerts);
+
+        // Next day -> alert fires cleanly
+        restartedGoals.EvaluateAlerts(day2, notificationsEnabled: true);
+        Assert.Equal(1, restartedAlerts);
+    }
+
+    [Fact]
+    public void ExportService_NeutralizesCsvFormulaInjection()
+    {
+        var t0 = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc);
+        var suspicious = _repo.UpsertApplication("calc.exe", "=CMD|' /C calc'!A0", null, t0);
+        _repo.RecordActivityInterval(ActivityKind.Active, suspicious.Id, t0, t0.AddMinutes(5), "f1");
+
+        var exporter = new ExportService(_repo, _analytics);
+        var csvPath = Path.Combine(Path.GetTempPath(), $"screentime_csv_sec_{Guid.NewGuid():N}.csv");
+        try
+        {
+            exporter.ExportApplicationSummaryCsv(csvPath, new DateOnly(2026, 6, 10), new DateOnly(2026, 6, 10));
+            var content = File.ReadAllText(csvPath);
+            Assert.Contains("'=CMD|' /C calc'!A0", content);
+        }
+        finally
+        {
+            if (File.Exists(csvPath)) File.Delete(csvPath);
+        }
+    }
+
+    [Fact]
+    public void Analytics_ComputesCategoryBreakdown_AndFiltersByCategory()
+    {
+        var day = new DateOnly(2026, 6, 12);
+        var t0 = new DateTime(2026, 6, 12, 9, 0, 0, DateTimeKind.Utc);
+        var code = _repo.UpsertApplication("code.exe", "Visual Studio Code", null, t0);
+        var chrome = _repo.UpsertApplication("chrome.exe", "Google Chrome", null, t0);
+
+        _repo.RecordActivityInterval(ActivityKind.Active, code.Id, t0, t0.AddMinutes(40), "c1");
+        _repo.RecordActivityInterval(ActivityKind.Active, chrome.Id, t0.AddMinutes(40), t0.AddMinutes(60), "c2");
+
+        var overview = _analytics.GetDailyOverview(day);
+        Assert.Equal(2, overview.CategoryBreakdown.Count);
+        Assert.Equal("Development", overview.CategoryBreakdown[0].Category);
+        Assert.Equal(TimeSpan.FromMinutes(40), overview.CategoryBreakdown[0].TotalDuration);
+        Assert.Equal("Browsing", overview.CategoryBreakdown[1].Category);
+
+        var devOnly = _analytics.GetApplicationUsageRange(day, day, categoryFilter: "Development");
+        Assert.Single(devOnly);
+        Assert.Equal("code.exe", devOnly[0].ExecutableName);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

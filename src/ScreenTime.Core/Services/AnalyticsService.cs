@@ -1,6 +1,7 @@
 using System.Globalization;
 using ScreenTime.Core.Data;
 using ScreenTime.Core.Models;
+using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.Core.Services;
 
@@ -42,6 +43,7 @@ public sealed class AnalyticsService
 
         var activeSessions = CountContinuousActiveSessions(records);
         var appSummaries = BuildAppSummaries(activeRecords, activeSeconds);
+        var categoryBreakdown = BuildCategoryBreakdown(appSummaries, activeSeconds);
         var hourly = BuildHourlyDistribution(records);
 
         return new DailyOverview
@@ -55,7 +57,8 @@ public sealed class AnalyticsService
             ApplicationsUsedCount = appSummaries.Count,
             MostUsedApplication = appSummaries.FirstOrDefault(),
             HourlyDistribution = hourly,
-            TopApplications = appSummaries
+            TopApplications = appSummaries,
+            CategoryBreakdown = categoryBreakdown
         };
     }
 
@@ -63,7 +66,8 @@ public sealed class AnalyticsService
         DateOnly startDate,
         DateOnly endDate,
         string? searchQuery = null,
-        AppSortBy sortBy = AppSortBy.DurationDescending)
+        AppSortBy sortBy = AppSortBy.DurationDescending,
+        string? categoryFilter = null)
     {
         var records = _repository.GetActivityRecords(startDate, endDate)
             .Where(r => r.Kind == ActivityKind.Active && r.ApplicationId.HasValue)
@@ -71,6 +75,14 @@ public sealed class AnalyticsService
 
         var totalActiveSeconds = records.Sum(r => r.DurationSeconds);
         var summaries = BuildAppSummaries(records, totalActiveSeconds);
+
+        if (!string.IsNullOrWhiteSpace(categoryFilter) &&
+            !string.Equals(categoryFilter, "All Categories", StringComparison.OrdinalIgnoreCase))
+        {
+            summaries = summaries
+                .Where(a => string.Equals(a.Category, categoryFilter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
 
         if (!string.IsNullOrWhiteSpace(searchQuery))
         {
@@ -184,31 +196,22 @@ public sealed class AnalyticsService
     {
         var count = Math.Clamp(days, 1, 365);
         var startDate = endDate.AddDays(-(count - 1));
-        var records = _repository.GetActivityRecords(startDate, endDate);
-
-        var activeByDate = records
-            .Where(r => r.Kind == ActivityKind.Active)
-            .GroupBy(r => r.LocalDate)
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.DurationSeconds));
-
-        var idleByDate = records
-            .Where(r => r.Kind == ActivityKind.Idle)
-            .GroupBy(r => r.LocalDate)
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.DurationSeconds));
+        var totalsByDate = _repository.GetDailyDurationTotals(startDate, endDate);
 
         var result = new List<DailyTrendPoint>(count);
         for (var i = 0; i < count; i++)
         {
             var d = startDate.AddDays(i);
             var key = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var totals = totalsByDate.GetValueOrDefault(key);
             result.Add(new DailyTrendPoint
             {
                 Date = d,
                 Label = count <= 7
                     ? d.ToString("ddd", CultureInfo.InvariantCulture)
                     : d.ToString("MMM d", CultureInfo.InvariantCulture),
-                ActiveTime = TimeSpan.FromSeconds(activeByDate.GetValueOrDefault(key)),
-                IdleTime = TimeSpan.FromSeconds(idleByDate.GetValueOrDefault(key))
+                ActiveTime = TimeSpan.FromSeconds(totals.ActiveSeconds),
+                IdleTime = TimeSpan.FromSeconds(totals.IdleSeconds)
             });
         }
 
@@ -223,13 +226,7 @@ public sealed class AnalyticsService
         var currentWeekEnd = currentWeekStart.AddDays(6);
         var previousWeekStart = currentWeekStart.AddDays(-7);
 
-        var records = _repository.GetActivityRecords(previousWeekStart, currentWeekEnd)
-            .Where(r => r.Kind == ActivityKind.Active)
-            .ToList();
-
-        var activeByDate = records
-            .GroupBy(r => r.LocalDate)
-            .ToDictionary(g => g.Key, g => g.Sum(r => r.DurationSeconds));
+        var totalsByDate = _repository.GetDailyDurationTotals(previousWeekStart, currentWeekEnd);
 
         var days = new List<WeeklyComparisonPoint>(7);
         double currentTotal = 0;
@@ -239,8 +236,8 @@ public sealed class AnalyticsService
         {
             var curDate = currentWeekStart.AddDays(i);
             var prevDate = previousWeekStart.AddDays(i);
-            var curSecs = activeByDate.GetValueOrDefault(curDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            var prevSecs = activeByDate.GetValueOrDefault(prevDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var curSecs = totalsByDate.GetValueOrDefault(curDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ActiveSeconds;
+            var prevSecs = totalsByDate.GetValueOrDefault(prevDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ActiveSeconds;
 
             currentTotal += curSecs;
             prevTotal += prevSecs;
@@ -287,6 +284,7 @@ public sealed class AnalyticsService
                 ExecutableName = first.ExecutableName ?? "unknown.exe",
                 DisplayName = first.DisplayName ?? first.ExecutableName ?? "Unknown",
                 ExecutablePath = first.ExecutablePath,
+                Category = AppCategories.Normalize(first.Category),
                 TotalDuration = TimeSpan.FromSeconds(durSeconds),
                 SessionCount = distinctSessions,
                 FirstUsedLocal = ToLocal(g.Min(r => r.StartUtc)),
@@ -299,6 +297,31 @@ public sealed class AnalyticsService
         }
 
         return list.OrderByDescending(a => a.TotalDuration).ToList();
+    }
+
+    private static List<CategoryUsageSummary> BuildCategoryBreakdown(
+        List<ApplicationUsageSummary> appSummaries,
+        double totalActiveSeconds)
+    {
+        return appSummaries
+            .GroupBy(a => AppCategories.Normalize(a.Category), StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var secs = g.Sum(a => a.TotalDuration.TotalSeconds);
+                var cat = AppCategories.Normalize(g.Key);
+                return new CategoryUsageSummary
+                {
+                    Category = cat,
+                    ColorHex = AppCategories.GetColorHex(cat),
+                    TotalDuration = TimeSpan.FromSeconds(secs),
+                    PercentageOfActive = totalActiveSeconds > 0
+                        ? Math.Round(secs / totalActiveSeconds * 100.0, 1)
+                        : 0,
+                    ApplicationCount = g.Count()
+                };
+            })
+            .OrderByDescending(c => c.TotalDuration)
+            .ToList();
     }
 
     private List<HourlyBucket> BuildHourlyDistribution(List<ActivityRecord> records)

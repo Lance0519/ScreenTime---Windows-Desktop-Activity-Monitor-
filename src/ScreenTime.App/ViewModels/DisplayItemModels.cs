@@ -2,6 +2,7 @@ using System.Windows.Media;
 using ScreenTime.App.Services;
 using ScreenTime.Core.Models;
 using ScreenTime.Core.Services;
+using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.App.ViewModels;
 
@@ -12,6 +13,8 @@ public sealed class AppUsageRowVm
     public string DisplayName { get; init; } = string.Empty;
     public string ExecutableName { get; init; } = string.Empty;
     public string? ExecutablePath { get; init; }
+    public string Category { get; init; } = AppCategories.Other;
+    public string CategoryColorHex => AppCategories.GetColorHex(Category);
     public ImageSource? Icon => AppIconCache.GetIcon(ExecutablePath);
     public bool HasIcon => Icon is not null;
     public string Monogram => string.IsNullOrWhiteSpace(DisplayName) ? "?" : DisplayName[..1].ToUpperInvariant();
@@ -89,4 +92,14 @@ public sealed class DayComparisonRowVm
     public string DayBDisplay { get; init; } = string.Empty;
     public string DeltaDisplay { get; init; } = string.Empty;
     public string DeltaColorHex { get; init; } = "#94A3B8";
+}
+
+public sealed class CategoryUsageRowVm
+{
+    public string Category { get; init; } = string.Empty;
+    public string ColorHex { get; init; } = "#94A3B8";
+    public string DurationDisplay { get; init; } = "0m";
+    public double Percentage { get; init; }
+    public string PercentageDisplay => $"{Percentage:0.0}%";
+    public string AppsCountDisplay { get; init; } = string.Empty;
 }

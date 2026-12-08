@@ -41,6 +41,23 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += (_, args) =>
+        {
+            AppLogger.Error("DispatcherUnhandledException", args.Exception);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                AppLogger.Error("AppDomainUnhandledException", ex);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            AppLogger.Error("UnobservedTaskException", args.Exception);
+            args.SetObserved();
+        };
+
         _singleInstanceMutex = new Mutex(true, MutexName, out var createdNew);
         if (!createdNew)
         {
@@ -70,10 +87,11 @@ public partial class App : Application
         _exportService = new ExportService(_repository, _analytics);
         _startupService = new WindowsStartupService();
 
-        _engine = new ActivityTrackingEngine(_repository);
+        _engine = new ActivityTrackingEngine(_repository, onError: AppLogger.Error);
         _trayService = new TrayIconService();
 
         _engine.StatusChanged += OnEngineStatusChangedForTray;
+        _engine.BreakReminderTriggered += OnBreakReminderTriggered;
         _goalService.GoalAlertTriggered += OnGoalAlertTriggered;
 
         // Event-driven foreground window hook on the WPF UI message pump for instant app-switch capture.
@@ -269,9 +287,10 @@ public partial class App : Application
             var s = _repository.LoadSettings();
             _goalService.EvaluateAlerts(DateOnly.FromDateTime(DateTime.Now), s.EnableNotifications);
         }
-        catch
+        catch (Exception ex)
         {
             // Keep background goal check resilient.
+            AppLogger.Error("BackgroundGoalAlertCheck", ex);
         }
     }
 
@@ -279,6 +298,12 @@ public partial class App : Application
     {
         if (_isExiting) return;
         Dispatcher.BeginInvoke(() => _trayService?.ShowNotification(e.Title, e.Message, isWarning: e.IsExceeded));
+    }
+
+    private void OnBreakReminderTriggered(object? sender, BreakReminderEventArgs e)
+    {
+        if (_isExiting) return;
+        Dispatcher.BeginInvoke(() => _trayService?.ShowNotification(e.Title, e.Message, isWarning: false));
     }
 
     public void ExitApplication()

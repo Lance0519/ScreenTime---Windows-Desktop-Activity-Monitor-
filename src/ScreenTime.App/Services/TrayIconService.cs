@@ -115,6 +115,7 @@ public sealed class TrayIconService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _notifyIcon.Visible = false;
+        _notifyIcon.ContextMenuStrip?.Dispose();
         _notifyIcon.Dispose();
         _trayIcon.Dispose();
     }

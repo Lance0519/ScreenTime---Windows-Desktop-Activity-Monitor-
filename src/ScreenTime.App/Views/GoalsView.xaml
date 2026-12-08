@@ -100,6 +100,98 @@
                 </Grid>
             </Border>
 
+            <!-- Break Reminders -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="1*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Config side -->
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Break Reminders" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Get a gentle reminder after continuous active screen time to rest your eyes and stretch."
+                                   FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,14" />
+
+                        <CheckBox Content="Enable periodic break reminders" IsChecked="{Binding BreakReminderEnabled}"
+                                  Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,14" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="Presets:" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button Content="20m" ToolTip="20-20-20 eye rest rule" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyBreakPresetCommand}" CommandParameter="20" />
+                            <Button Content="45m" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyBreakPresetCommand}" CommandParameter="45" />
+                            <Button Content="60m" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyBreakPresetCommand}" CommandParameter="60" />
+                            <Button Content="90m" Style="{StaticResource PresetChipButtonStyle}"
+                                    Command="{Binding ApplyBreakPresetCommand}" CommandParameter="90" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <StackPanel Width="135" Margin="0,0,12,0">
+                                <TextBlock Text="Remind Every (min)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding BreakReminderIntervalMinutes, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource ModernTextBoxStyle}" />
+                            </StackPanel>
+                            <StackPanel Width="145">
+                                <TextBlock Text="Reset After Break (min)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding BreakResetIdleMinutes, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource ModernTextBoxStyle}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,0,14">
+                            <TextBlock Text="Reminder Message" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding BreakReminderMessage, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource ModernTextBoxStyle}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Save Break Reminder" Style="{StaticResource PrimaryButtonStyle}"
+                                    Command="{Binding SaveBreakReminderCommand}" Margin="0,0,10,0" />
+                            <Button Content="Reset Stretch Timer" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding ResetBreakTimerCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Live Stretch side -->
+                    <Border Grid.Column="2" Background="{DynamicResource BgInputBrush}" CornerRadius="12" Padding="18" VerticalAlignment="Center">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Border DockPanel.Dock="Right" CornerRadius="6" Padding="8,3"
+                                        Background="{Binding BreakStatusColorHex, Converter={StaticResource HexToBrush}}">
+                                    <TextBlock Text="{Binding BreakStatusBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Text="Current Active Stretch" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </DockPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                <TextBlock Text="{Binding BreakStreakDisplay}"
+                                           FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding BreakIntervalDisplay, StringFormat=' / {0}'}"
+                                           FontSize="16" VerticalAlignment="Bottom" Margin="4,0,0,4"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+
+                            <ProgressBar Minimum="0" Maximum="100"
+                                         Value="{Binding BreakStreakPercent, Mode=OneWay}"
+                                         Height="10"
+                                         Style="{StaticResource ModernProgressBarStyle}"
+                                         Foreground="{Binding BreakStatusColorHex, Converter={StaticResource HexToBrush}}" />
+
+                            <TextBlock Text="{Binding BreakRemainingText}" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
             <!-- Application-Specific Usage Limits -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>

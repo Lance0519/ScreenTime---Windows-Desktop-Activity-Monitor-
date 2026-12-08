@@ -200,6 +200,17 @@ public sealed partial class ApplicationNameResolver
             return ($"uwp-{slug}.app", cleanTitle);
         }
 
+        // If a protected/elevated process could not be queried (pid-XXXX.exe), stabilize its identity by window title
+        // so repeated launches aggregate into one app entry instead of fragmenting by ephemeral PID.
+        if (string.IsNullOrWhiteSpace(executablePath) &&
+            !string.IsNullOrWhiteSpace(windowTitle) &&
+            normalized.StartsWith("pid-", StringComparison.OrdinalIgnoreCase))
+        {
+            var cleanTitle = ExtractPrimaryTitle(windowTitle);
+            var slug = SanitizeSlug(cleanTitle);
+            return ($"protected-{slug}.app", cleanTitle);
+        }
+
         // For generic virtual runtimes (javaw.exe, electron.exe, pythonw.exe) that have no curated brand name,
         // keep the executable grouped but prefer PE metadata when available.
         var display = ResolveDisplayName(normalized, executablePath, windowTitle);

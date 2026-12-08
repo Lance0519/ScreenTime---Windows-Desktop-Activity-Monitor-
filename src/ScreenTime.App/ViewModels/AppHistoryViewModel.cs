@@ -8,6 +8,7 @@ using LiveChartsCore.SkiaSharpView.Painting;
 using ScreenTime.App.Services;
 using ScreenTime.Core.Data;
 using ScreenTime.Core.Services;
+using ScreenTime.Core.Tracking;
 using SkiaSharp;
 
 namespace ScreenTime.App.ViewModels;
@@ -18,8 +19,11 @@ public partial class AppHistoryViewModel : ObservableObject
     private readonly AnalyticsService _analytics;
     private readonly Action<long>? _onSetLimitForApp;
     private readonly Action? _onAppExcluded;
+    private readonly Action<string>? _notifyToast;
+    private bool _suppressCategorySave;
 
     [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private string _selectedCategoryFilter = "All Categories";
     [ObservableProperty] private int _selectedSortIndex;
     [ObservableProperty] private int _selectedDatePresetIndex = 2; // Default: Last 7 Days
     [ObservableProperty] private DateTime _startDate = DateTime.Today.AddDays(-6);
@@ -30,6 +34,7 @@ public partial class AppHistoryViewModel : ObservableObject
     [ObservableProperty] private bool _hasSelectedApp;
     [ObservableProperty] private string _detailAppName = "Select an application";
     [ObservableProperty] private string _detailExecutable = string.Empty;
+    [ObservableProperty] private string _detailCategory = AppCategories.Other;
     [ObservableProperty] private string _detailTotalDuration = "0m";
     [ObservableProperty] private string _detailDailyAverage = "0m";
     [ObservableProperty] private string _detailSessions = "0";
@@ -54,21 +59,37 @@ public partial class AppHistoryViewModel : ObservableObject
 
     public string[] DatePresets { get; } = ["Today", "Yesterday", "Last 7 Days", "Last 30 Days", "All Time", "Custom Range"];
     public string[] SortOptions { get; } = ["Usage (High → Low)", "Usage (Low → High)", "Name (A → Z)", "Name (Z → A)", "Sessions (Most)"];
+    public IReadOnlyList<string> CategoryFilterOptions { get; } = ["All Categories", .. AppCategories.All];
+    public IReadOnlyList<string> EditableCategories => AppCategories.All;
 
     public AppHistoryViewModel(
         ScreenTimeRepository repository,
         AnalyticsService analytics,
         Action<long>? onSetLimitForApp = null,
-        Action? onAppExcluded = null)
+        Action? onAppExcluded = null,
+        Action<string>? notifyToast = null)
     {
         _repository = repository;
         _analytics = analytics;
         _onSetLimitForApp = onSetLimitForApp;
         _onAppExcluded = onAppExcluded;
+        _notifyToast = notifyToast;
     }
 
     partial void OnSearchQueryChanged(string value) => RefreshList();
+    partial void OnSelectedCategoryFilterChanged(string value) => RefreshList();
     partial void OnSelectedSortIndexChanged(int value) => RefreshList();
+    partial void OnDetailCategoryChanged(string value)
+    {
+        if (_suppressCategorySave || SelectedApp is null || string.IsNullOrWhiteSpace(value)) return;
+        if (string.Equals(SelectedApp.Category, value, StringComparison.OrdinalIgnoreCase)) return;
+
+        var appId = SelectedApp.ApplicationId;
+        var appName = SelectedApp.DisplayName;
+        _repository.SetApplicationCategory(appId, value);
+        _notifyToast?.Invoke($"Categorized {appName} as {value}");
+        RefreshList();
+    }
     partial void OnStartDateChanged(DateTime value)
     {
         if (SelectedDatePresetIndex == 5) RefreshList();
@@ -196,7 +217,7 @@ public partial class AppHistoryViewModel : ObservableObject
         };
 
         var previouslySelectedId = SelectedApp?.ApplicationId;
-        var items = _analytics.GetApplicationUsageRange(s, e, SearchQuery, sort);
+        var items = _analytics.GetApplicationUsageRange(s, e, SearchQuery, sort, SelectedCategoryFilter);
 
         Applications.Clear();
         int rank = 1;
@@ -210,6 +231,7 @@ public partial class AppHistoryViewModel : ObservableObject
                 DisplayName = item.DisplayName,
                 ExecutableName = item.ExecutableName,
                 ExecutablePath = item.ExecutablePath,
+                Category = item.Category,
                 TotalDuration = item.TotalDuration,
                 SessionCount = item.SessionCount,
                 Percentage = item.PercentageOfActive,
@@ -249,6 +271,9 @@ public partial class AppHistoryViewModel : ObservableObject
 
         DetailAppName = app.DisplayName;
         DetailExecutable = app.ExecutableName;
+        _suppressCategorySave = true;
+        DetailCategory = app.Category;
+        _suppressCategorySave = false;
         DetailTotalDuration = app.DurationDisplay;
         DetailDailyAverage = AnalyticsService.FormatDuration(report.DailyAverage);
         DetailSessions = app.SessionCount.ToString();

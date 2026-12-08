@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using ScreenTime.Core.Models;
+using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.Core.Data;
 
@@ -35,7 +36,7 @@ public sealed class ScreenTimeRepository
             {
                 check.Transaction = tx;
                 check.CommandText = """
-                    SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded
+                    SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category
                     FROM Applications
                     WHERE ExecutableName = $exe;
                     """;
@@ -82,11 +83,12 @@ public sealed class ScreenTimeRepository
                 }
             }
 
+            var inferredCategory = ApplicationCategoryResolver.InferCategory(normalizedExe, cleanDisplay);
             using var insert = conn.CreateCommand();
             insert.Transaction = tx;
             insert.CommandText = """
-                INSERT INTO Applications (ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded)
-                VALUES ($exe, $display, $path, $first, $last, 0);
+                INSERT INTO Applications (ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category)
+                VALUES ($exe, $display, $path, $first, $last, 0, $cat);
                 SELECT last_insert_rowid();
                 """;
             insert.Parameters.AddWithValue("$exe", normalizedExe);
@@ -94,6 +96,7 @@ public sealed class ScreenTimeRepository
             insert.Parameters.AddWithValue("$path", (object?)executablePath ?? DBNull.Value);
             insert.Parameters.AddWithValue("$first", seenIso);
             insert.Parameters.AddWithValue("$last", seenIso);
+            insert.Parameters.AddWithValue("$cat", inferredCategory);
 
             var id = (long)(insert.ExecuteScalar() ?? 0L);
             tx.Commit();
@@ -106,7 +109,8 @@ public sealed class ScreenTimeRepository
                 ExecutablePath = executablePath,
                 FirstSeenUtc = seenUtc,
                 LastSeenUtc = seenUtc,
-                IsExcluded = false
+                IsExcluded = false,
+                Category = inferredCategory
             };
         }
     }
@@ -116,8 +120,8 @@ public sealed class ScreenTimeRepository
         using var conn = _database.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = includeExcluded
-            ? "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded FROM Applications ORDER BY DisplayName COLLATE NOCASE;"
-            : "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded FROM Applications WHERE IsExcluded = 0 ORDER BY DisplayName COLLATE NOCASE;";
+            ? "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category FROM Applications ORDER BY DisplayName COLLATE NOCASE;"
+            : "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category FROM Applications WHERE IsExcluded = 0 ORDER BY DisplayName COLLATE NOCASE;";
 
         var list = new List<ApplicationInfo>();
         using var reader = cmd.ExecuteReader();
@@ -136,6 +140,20 @@ public sealed class ScreenTimeRepository
             using var cmd = conn.CreateCommand();
             cmd.CommandText = "UPDATE Applications SET IsExcluded = $ex WHERE Id = $id;";
             cmd.Parameters.AddWithValue("$ex", excluded ? 1 : 0);
+            cmd.Parameters.AddWithValue("$id", applicationId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void SetApplicationCategory(long applicationId, string category)
+    {
+        var normalized = AppCategories.Normalize(category);
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE Applications SET Category = $cat WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$cat", normalized);
             cmd.Parameters.AddWithValue("$id", applicationId);
             cmd.ExecuteNonQuery();
         }
@@ -430,7 +448,8 @@ public sealed class ScreenTimeRepository
 
         var sql = """
             SELECT r.Id, r.Kind, r.ApplicationId, a.ExecutableName, a.DisplayName, a.ExecutablePath,
-                   r.StartUtc, r.EndUtc, r.DurationSeconds, r.LocalDate, r.SessionGroupId, r.IsContinuation
+                   r.StartUtc, r.EndUtc, r.DurationSeconds, r.LocalDate, r.SessionGroupId, r.IsContinuation,
+                   COALESCE(a.Category, 'Other')
             FROM ActivityRecords r
             LEFT JOIN Applications a ON r.ApplicationId = a.Id
             WHERE r.LocalDate >= $start AND r.LocalDate <= $end
@@ -468,12 +487,98 @@ public sealed class ScreenTimeRepository
                 DurationSeconds = reader.GetDouble(8),
                 LocalDate = reader.GetString(9),
                 SessionGroupId = reader.GetString(10),
-                IsContinuation = reader.GetInt32(11) == 1
+                IsContinuation = reader.GetInt32(11) == 1,
+                Category = reader.IsDBNull(12) ? AppCategories.Other : reader.GetString(12)
             });
         }
 
         return list;
     }
+
+    /// <summary>
+    /// Aggregates active and idle durations per local date directly in SQL to avoid loading raw records
+    /// for multi-day trend and weekly comparison queries.
+    /// </summary>
+    public Dictionary<string, (double ActiveSeconds, double IdleSeconds)> GetDailyDurationTotals(
+        DateOnly startDate,
+        DateOnly endDate)
+    {
+        using var conn = _database.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT r.LocalDate,
+                   SUM(CASE WHEN r.Kind = 0 THEN r.DurationSeconds ELSE 0 END) AS ActiveSeconds,
+                   SUM(CASE WHEN r.Kind = 1 THEN r.DurationSeconds ELSE 0 END) AS IdleSeconds
+            FROM ActivityRecords r
+            LEFT JOIN Applications a ON r.ApplicationId = a.Id
+            WHERE r.LocalDate >= $start AND r.LocalDate <= $end
+              AND (r.ApplicationId IS NULL OR COALESCE(a.IsExcluded, 0) = 0)
+            GROUP BY r.LocalDate;
+            """;
+        cmd.Parameters.AddWithValue("$start", startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$end", endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+        var result = new Dictionary<string, (double ActiveSeconds, double IdleSeconds)>(StringComparer.Ordinal);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var dateKey = reader.GetString(0);
+            var active = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
+            var idle = reader.IsDBNull(2) ? 0.0 : reader.GetDouble(2);
+            result[dateKey] = (active, idle);
+        }
+
+        return result;
+    }
+
+    public HashSet<string> LoadNotifiedGoalKeysForDate(DateOnly date)
+    {
+        var dateKey = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        using var conn = _database.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Value FROM Settings WHERE Key = 'GoalAlertState';";
+        var raw = cmd.ExecuteScalar() as string;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        try
+        {
+            var state = JsonSerializer.Deserialize<GoalAlertStateRecord>(raw);
+            if (state is not null && string.Equals(state.Date, dateKey, StringComparison.Ordinal) && state.Keys is not null)
+            {
+                return new HashSet<string>(state.Keys, StringComparer.Ordinal);
+            }
+        }
+        catch
+        {
+            // Ignore malformed state and start fresh for the day.
+        }
+
+        return new HashSet<string>(StringComparer.Ordinal);
+    }
+
+    public void SaveNotifiedGoalKeysForDate(DateOnly date, IEnumerable<string> keys)
+    {
+        var payload = JsonSerializer.Serialize(new GoalAlertStateRecord(
+            date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            keys.Distinct(StringComparer.Ordinal).ToList()));
+
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO Settings (Key, Value) VALUES ('GoalAlertState', $v)
+                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;
+                """;
+            cmd.Parameters.AddWithValue("$v", payload);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private sealed record GoalAlertStateRecord(string Date, List<string> Keys);
 
     public long StartSystemSession(SystemSessionKind kind, string startReason, DateTime startUtc)
     {
@@ -747,6 +852,14 @@ public sealed class ScreenTimeRepository
             settings.Theme = theme;
         if (map.TryGetValue(nameof(AppSettings.MergeShortGapSeconds), out var gapStr) && int.TryParse(gapStr, out var gap))
             settings.MergeShortGapSeconds = Math.Clamp(gap, 0, 30);
+        if (map.TryGetValue(nameof(AppSettings.BreakReminderEnabled), out var brEnStr) && bool.TryParse(brEnStr, out var brEn))
+            settings.BreakReminderEnabled = brEn;
+        if (map.TryGetValue(nameof(AppSettings.BreakReminderIntervalMinutes), out var brIntStr) && int.TryParse(brIntStr, out var brInt))
+            settings.BreakReminderIntervalMinutes = Math.Clamp(brInt, 5, 240);
+        if (map.TryGetValue(nameof(AppSettings.BreakResetIdleMinutes), out var brResetStr) && int.TryParse(brResetStr, out var brReset))
+            settings.BreakResetIdleMinutes = Math.Clamp(brReset, 1, 30);
+        if (map.TryGetValue(nameof(AppSettings.BreakReminderMessage), out var brMsg) && !string.IsNullOrWhiteSpace(brMsg))
+            settings.BreakReminderMessage = brMsg.Trim();
         if (map.TryGetValue(nameof(AppSettings.CustomExcludedExecutables), out var exclJson))
         {
             try
@@ -787,6 +900,12 @@ public sealed class ScreenTimeRepository
             [nameof(AppSettings.EnableNotifications)] = settings.EnableNotifications.ToString(),
             [nameof(AppSettings.Theme)] = IsSupportedTheme(settings.Theme) ? settings.Theme : "Dark",
             [nameof(AppSettings.MergeShortGapSeconds)] = Math.Clamp(settings.MergeShortGapSeconds, 0, 30).ToString(CultureInfo.InvariantCulture),
+            [nameof(AppSettings.BreakReminderEnabled)] = settings.BreakReminderEnabled.ToString(),
+            [nameof(AppSettings.BreakReminderIntervalMinutes)] = Math.Clamp(settings.BreakReminderIntervalMinutes, 5, 240).ToString(CultureInfo.InvariantCulture),
+            [nameof(AppSettings.BreakResetIdleMinutes)] = Math.Clamp(settings.BreakResetIdleMinutes, 1, 30).ToString(CultureInfo.InvariantCulture),
+            [nameof(AppSettings.BreakReminderMessage)] = string.IsNullOrWhiteSpace(settings.BreakReminderMessage)
+                ? "Time to rest your eyes, stretch, and hydrate."
+                : settings.BreakReminderMessage.Trim(),
             [nameof(AppSettings.CustomExcludedExecutables)] = JsonSerializer.Serialize(
                 settings.CustomExcludedExecutables
                     .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -848,6 +967,10 @@ public sealed class ScreenTimeRepository
         EnableNotifications = source.EnableNotifications,
         Theme = source.Theme,
         MergeShortGapSeconds = source.MergeShortGapSeconds,
+        BreakReminderEnabled = source.BreakReminderEnabled,
+        BreakReminderIntervalMinutes = source.BreakReminderIntervalMinutes,
+        BreakResetIdleMinutes = source.BreakResetIdleMinutes,
+        BreakReminderMessage = source.BreakReminderMessage,
         CustomExcludedExecutables = new List<string>(source.CustomExcludedExecutables)
     };
 
@@ -856,17 +979,34 @@ public sealed class ScreenTimeRepository
         lock (_writeLock)
         {
             using var conn = _database.CreateConnection();
-            using var tx = conn.BeginTransaction();
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = """
-                DELETE FROM ActivityRecords;
-                DELETE FROM SystemSessions;
-                DELETE FROM Goals WHERE GoalType = 1;
-                DELETE FROM Applications;
-                """;
-            cmd.ExecuteNonQuery();
-            tx.Commit();
+            using (var tx = conn.BeginTransaction())
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    DELETE FROM ActivityRecords;
+                    DELETE FROM SystemSessions;
+                    DELETE FROM Goals WHERE GoalType = 1;
+                    DELETE FROM Applications;
+                    DELETE FROM Settings WHERE Key = 'GoalAlertState';
+                    """;
+                cmd.ExecuteNonQuery();
+                tx.Commit();
+            }
+
+            try
+            {
+                using var vacuum = conn.CreateCommand();
+                vacuum.CommandText = """
+                    PRAGMA wal_checkpoint(TRUNCATE);
+                    VACUUM;
+                    """;
+                vacuum.ExecuteNonQuery();
+            }
+            catch
+            {
+                // Best-effort space reclamation.
+            }
         }
     }
 
@@ -963,7 +1103,8 @@ public sealed class ScreenTimeRepository
         ExecutablePath = reader.IsDBNull(3) ? null : reader.GetString(3),
         FirstSeenUtc = FromIso(reader.GetString(4)),
         LastSeenUtc = FromIso(reader.GetString(5)),
-        IsExcluded = reader.GetInt32(6) == 1
+        IsExcluded = reader.GetInt32(6) == 1,
+        Category = reader.IsDBNull(7) ? AppCategories.Other : AppCategories.Normalize(reader.GetString(7))
     };
 
     public static string ToIso(DateTime utc) =>

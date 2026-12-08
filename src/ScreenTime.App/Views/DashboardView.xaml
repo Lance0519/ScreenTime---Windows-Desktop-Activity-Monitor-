@@ -343,6 +343,59 @@
                 </Border>
             </Grid>
 
+            <!-- Row 3.5: Category Breakdown -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16"
+                    Visibility="{Binding HasCategories, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock DockPanel.Dock="Right" Text="Edit categories in App History" FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <StackPanel>
+                            <TextBlock Text="Time by Category" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Automatic app grouping for the selected day" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ItemsControl ItemsSource="{Binding CategoryBreakdown}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource BgInputBrush}" CornerRadius="10" Padding="12,10" Margin="4">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PercentageDisplay}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                         Fill="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
+                                                <TextBlock Text="{Binding Category}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding AppsCountDisplay}" FontSize="11"
+                                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" />
+                                            <TextBlock Text="{Binding DurationDisplay}" FontSize="16" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        </DockPanel>
+                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percentage, Mode=OneWay}"
+                                                     Height="5"
+                                                     Style="{StaticResource ModernProgressBarStyle}"
+                                                     Foreground="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- Row 4: Interactive Most-Used Applications Ranking -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
@@ -404,6 +457,8 @@
                                             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}">
+                                                <Run Text="{Binding Category, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}" />
+                                                <Run Text=" · " />
                                                 <Run Text="{Binding ExecutableName, Mode=OneWay}" />
                                                 <Run Text=" · " />
                                                 <Run Text="{Binding SessionsDisplay, Mode=OneWay}" />

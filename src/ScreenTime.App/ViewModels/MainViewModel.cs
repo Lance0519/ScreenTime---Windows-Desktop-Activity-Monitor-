@@ -44,6 +44,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public ReportsViewModel Reports { get; }
     public GoalsViewModel Goals { get; }
     public SettingsViewModel Settings { get; }
+    public WhatsNewViewModel WhatsNew { get; }
 
     public MainViewModel(
         ScreenTimeRepository repository,
@@ -75,16 +76,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
             repository,
             analytics,
             onSetLimitForApp: OpenGoalForApp,
-            onAppExcluded: OnAppExcludedFromHistory);
+            onAppExcluded: OnAppExcludedFromHistory,
+            notifyToast: ShowToast);
 
         Reports = new ReportsViewModel(repository, analytics, exportService, ShowToast);
-        Goals = new GoalsViewModel(repository, goalService, ShowToast);
+        Goals = new GoalsViewModel(repository, goalService, engine, ShowToast);
         Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied, ShowToast);
+        WhatsNew = new WhatsNewViewModel();
 
         SyncSelectedTheme();
 
         _engine.StatusChanged += OnEngineStatusChanged;
         _engine.DataUpdated += OnEngineDataUpdated;
+        _engine.BreakReminderTriggered += OnBreakReminderTriggered;
 
         _uiRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _uiRefreshTimer.Tick += (_, _) => RefreshVisibleTab();
@@ -94,7 +98,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _statusClockTimer.Tick += (_, _) => UpdateLiveStatus(_engine.GetStatusSnapshot());
         _statusClockTimer.Start();
 
-        _selectedTabIndex = Math.Clamp(initialTabIndex, 0, 4);
+        _selectedTabIndex = Math.Clamp(initialTabIndex, 0, 5);
         ApplySelectedTab(_selectedTabIndex);
         UpdateLiveStatus(_engine.GetStatusSnapshot());
     }
@@ -143,15 +147,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
             2 => "Usage Reports",
             3 => "Screen Time Goals",
             4 => "Settings",
+            5 => "What's New",
             _ => "Dashboard"
         };
         PageSubtitle = value switch
         {
             0 => $"Live overview · {DateTime.Now:dddd, MMMM d, yyyy}",
-            1 => "Explore per-application history, search, sort, and compare days",
+            1 => "Explore per-application history, categories, search, sort, and compare days",
             2 => "Daily, weekly, and monthly summaries with system session logs",
-            3 => "Personal daily screen time targets and per-app limits",
+            3 => "Personal daily screen time targets, break reminders, and per-app limits",
             4 => "Themes, tracking behavior, startup, exclusions, and local storage",
+            5 => "Release history, new features, and recent improvements",
             _ => string.Empty
         };
 
@@ -162,6 +168,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             2 => Reports,
             3 => Goals,
             4 => Settings,
+            5 => WhatsNew,
             _ => Dashboard
         };
 
@@ -288,6 +295,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(RefreshVisibleTab);
     }
 
+    private void OnBreakReminderTriggered(object? sender, BreakReminderEventArgs e)
+    {
+        if (_disposed || !_isUiVisible) return;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (!_disposed)
+            {
+                ShowToast($"{e.Title} — {e.Message}");
+            }
+        });
+    }
+
     private void UpdateLiveStatus(TrackingStatusSnapshot snap)
     {
         var theme = ThemeManager.Current;
@@ -352,6 +371,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _toastTimer.Stop();
         _engine.StatusChanged -= OnEngineStatusChanged;
         _engine.DataUpdated -= OnEngineDataUpdated;
+        _engine.BreakReminderTriggered -= OnBreakReminderTriggered;
 
         CurrentViewModel = null;
         Dashboard.HourlySeries = [];

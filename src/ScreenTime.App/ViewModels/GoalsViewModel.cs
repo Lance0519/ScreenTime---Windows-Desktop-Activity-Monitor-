@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ScreenTime.Core.Data;
 using ScreenTime.Core.Models;
 using ScreenTime.Core.Services;
+using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.App.ViewModels;
 
@@ -11,6 +12,7 @@ public partial class GoalsViewModel : ObservableObject
 {
     private readonly ScreenTimeRepository _repository;
     private readonly GoalService _goalService;
+    private readonly ActivityTrackingEngine _engine;
     private readonly Action<string>? _notifyToast;
 
     // Daily total screen time target
@@ -22,6 +24,18 @@ public partial class GoalsViewModel : ObservableObject
     [ObservableProperty] private GoalProgressRowVm? _dailyGoalProgress;
     [ObservableProperty] private string _weeklyComplianceText = "Set a daily goal to track your 7-day consistency";
 
+    // Break Reminders
+    [ObservableProperty] private bool _breakReminderEnabled;
+    [ObservableProperty] private int _breakReminderIntervalMinutes = 45;
+    [ObservableProperty] private int _breakResetIdleMinutes = 2;
+    [ObservableProperty] private string _breakReminderMessage = "Time to rest your eyes, stretch, and hydrate.";
+    [ObservableProperty] private string _breakStreakDisplay = "0m";
+    [ObservableProperty] private string _breakIntervalDisplay = "45m";
+    [ObservableProperty] private double _breakStreakPercent;
+    [ObservableProperty] private string _breakStatusBadge = "Disabled";
+    [ObservableProperty] private string _breakStatusColorHex = "#64748B";
+    [ObservableProperty] private string _breakRemainingText = "Enable break reminders to protect your focus and eyes";
+
     // Add application-specific limit form
     [ObservableProperty] private ApplicationInfo? _selectedApplicationForLimit;
     [ObservableProperty] private int _appLimitHours = 1;
@@ -32,11 +46,54 @@ public partial class GoalsViewModel : ObservableObject
     public ObservableCollection<ApplicationInfo> AvailableApplications { get; } = new();
     public ObservableCollection<GoalProgressRowVm> ApplicationLimits { get; } = new();
 
-    public GoalsViewModel(ScreenTimeRepository repository, GoalService goalService, Action<string>? notifyToast = null)
+    public GoalsViewModel(
+        ScreenTimeRepository repository,
+        GoalService goalService,
+        ActivityTrackingEngine engine,
+        Action<string>? notifyToast = null)
     {
         _repository = repository;
         _goalService = goalService;
+        _engine = engine;
         _notifyToast = notifyToast;
+    }
+
+    [RelayCommand]
+    private void ApplyBreakPreset(object? param)
+    {
+        if (param is not string s || !int.TryParse(s, out var minutes)) return;
+        BreakReminderEnabled = true;
+        BreakReminderIntervalMinutes = Math.Clamp(minutes, 5, 240);
+    }
+
+    [RelayCommand]
+    private void SaveBreakReminder()
+    {
+        var current = _repository.LoadSettings();
+        current.BreakReminderEnabled = BreakReminderEnabled;
+        current.BreakReminderIntervalMinutes = Math.Clamp(BreakReminderIntervalMinutes, 5, 240);
+        current.BreakResetIdleMinutes = Math.Clamp(BreakResetIdleMinutes, 1, 30);
+        current.BreakReminderMessage = string.IsNullOrWhiteSpace(BreakReminderMessage)
+            ? "Time to rest your eyes, stretch, and hydrate."
+            : BreakReminderMessage.Trim();
+
+        _repository.SaveSettings(current);
+        _engine.ApplySettings(current);
+
+        var msg = current.BreakReminderEnabled
+            ? $"Break reminder saved (every {current.BreakReminderIntervalMinutes}m)"
+            : "Break reminders disabled";
+        StatusBanner = msg;
+        _notifyToast?.Invoke(msg);
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ResetBreakTimer()
+    {
+        _engine.ResetBreakTimer();
+        _notifyToast?.Invoke("Active stretch timer reset");
+        Refresh();
     }
 
     [RelayCommand]
@@ -182,6 +239,47 @@ public partial class GoalsViewModel : ObservableObject
             ApplicationLimits.Add(ToRowVm(p, title, sub));
         }
         HasApplicationLimits = ApplicationLimits.Count > 0;
+
+        RefreshBreakReminderState();
+    }
+
+    private void RefreshBreakReminderState()
+    {
+        var settings = _repository.LoadSettings();
+        BreakReminderEnabled = settings.BreakReminderEnabled;
+        BreakReminderIntervalMinutes = settings.BreakReminderIntervalMinutes;
+        BreakResetIdleMinutes = settings.BreakResetIdleMinutes;
+        BreakReminderMessage = settings.BreakReminderMessage;
+
+        var snap = _engine.GetStatusSnapshot();
+        var streak = snap.ContinuousActiveStreak;
+        var interval = TimeSpan.FromMinutes(Math.Clamp(settings.BreakReminderIntervalMinutes, 5, 240));
+        var theme = Services.ThemeManager.Current;
+
+        BreakStreakDisplay = AnalyticsService.FormatDuration(streak);
+        BreakIntervalDisplay = AnalyticsService.FormatDuration(interval);
+        var pct = interval.TotalSeconds > 0 ? Math.Min(100.0, streak.TotalSeconds / interval.TotalSeconds * 100.0) : 0;
+        BreakStreakPercent = pct;
+
+        if (!settings.BreakReminderEnabled)
+        {
+            BreakStatusBadge = "Off";
+            BreakStatusColorHex = theme.StatusMutedHex;
+            BreakRemainingText = "Enable break reminders for periodic eye-rest alerts";
+        }
+        else if (streak >= interval)
+        {
+            BreakStatusBadge = "Break Due";
+            BreakStatusColorHex = theme.StatusWarnHex;
+            BreakRemainingText = "Take a short break — timer resets after idle or lock";
+        }
+        else
+        {
+            var left = interval - streak;
+            BreakStatusBadge = "Active";
+            BreakStatusColorHex = theme.StatusGoodHex;
+            BreakRemainingText = $"Next reminder in {AnalyticsService.FormatDuration(left)} (resets after {settings.BreakResetIdleMinutes}m break)";
+        }
     }
 
     private static GoalProgressRowVm ToRowVm(GoalProgress p, string title, string subtitle) => new()

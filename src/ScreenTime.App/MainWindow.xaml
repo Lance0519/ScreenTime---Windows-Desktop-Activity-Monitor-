@@ -18,6 +18,7 @@
         <KeyBinding Modifiers="Ctrl" Key="D3" Command="{Binding NavigateCommand}" CommandParameter="2" />
         <KeyBinding Modifiers="Ctrl" Key="D4" Command="{Binding NavigateCommand}" CommandParameter="3" />
         <KeyBinding Modifiers="Ctrl" Key="D5" Command="{Binding NavigateCommand}" CommandParameter="4" />
+        <KeyBinding Modifiers="Ctrl" Key="D6" Command="{Binding NavigateCommand}" CommandParameter="5" />
         <KeyBinding Key="F5" Command="{Binding RefreshNowCommand}" />
         <KeyBinding Modifiers="Ctrl" Key="R" Command="{Binding RefreshNowCommand}" />
         <KeyBinding Modifiers="Ctrl" Key="P" Command="{Binding TogglePauseResumeCommand}" />
@@ -156,6 +157,27 @@
                             <TextBlock Text="Settings" VerticalAlignment="Center" />
                         </StackPanel>
                     </RadioButton>
+
+                    <RadioButton GroupName="Nav" Style="{StaticResource NavButtonStyle}"
+                                 ToolTip="What's New &amp; Changelog (Ctrl+6)"
+                                 IsChecked="{Binding SelectedTabIndex, Converter={StaticResource EqToBool}, ConverterParameter=5}">
+                        <DockPanel LastChildFill="True">
+                            <Border DockPanel.Dock="Right"
+                                    Background="{DynamicResource AccentIndigoBrush}"
+                                    CornerRadius="5"
+                                    Padding="6,1.5"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="v1.3" FontSize="10" FontWeight="Bold" Foreground="White" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M12,2 L14.4,8.6 L21,11 L14.4,13.4 L12,20 L9.6,13.4 L3,11 L9.6,8.6 Z"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      StrokeThickness="1.7" StrokeLineJoin="Round"
+                                      Width="15" Height="15" Stretch="Uniform" Margin="0,0,11,0" VerticalAlignment="Center" />
+                                <TextBlock Text="What's New" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </RadioButton>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -223,6 +245,9 @@
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
                         <views:SettingsView />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:WhatsNewViewModel}">
+                        <views:WhatsNewView />
                     </DataTemplate>
                 </ContentControl.Resources>
             </ContentControl>

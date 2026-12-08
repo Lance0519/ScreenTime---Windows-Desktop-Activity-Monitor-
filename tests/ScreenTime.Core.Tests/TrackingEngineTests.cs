@@ -247,7 +247,131 @@ public sealed class TrackingEngineTests : IDisposable
         var records = _repo.GetActivityRecords(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 1));
         Assert.Single(records);
         Assert.Equal("Valorant", records[0].DisplayName);
+        Assert.Equal("protected-valorant.app", records[0].ExecutableName);
         Assert.Equal(45, records[0].DurationSeconds, precision: 1);
+    }
+
+    [Fact]
+    public void Engine_ProtectedAppWithDifferentPids_GroupsUnderStableIdentity()
+    {
+        using var engine = new ActivityTrackingEngine(_repo, _fg, _idle, new ApplicationNameResolver(), _clock, hookSystemEvents: false);
+        engine.Start("Startup");
+
+        _fg.Current = new ForegroundAppSnapshot("pid-4812.exe", null, "UnrealWindow", "Valorant");
+        engine.PollOnce();
+        _clock.Advance(TimeSpan.FromSeconds(20));
+
+        _fg.Current = new ForegroundAppSnapshot("chrome.exe", null, "Chrome_WidgetWin_1", "Browser");
+        engine.PollOnce();
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        // Same protected app relaunched with a different PID
+        _fg.Current = new ForegroundAppSnapshot("pid-9920.exe", null, "UnrealWindow", "Valorant");
+        engine.PollOnce();
+        _clock.Advance(TimeSpan.FromSeconds(25));
+        engine.Stop("AppExit");
+
+        var apps = _repo.GetAllApplications();
+        Assert.Single(apps, a => a.ExecutableName == "protected-valorant.app");
+        var valorantTotal = _repo.GetActivityRecords(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 1))
+            .Where(r => r.ExecutableName == "protected-valorant.app")
+            .Sum(r => r.DurationSeconds);
+        Assert.Equal(45, valorantTotal, precision: 1);
+    }
+
+    [Fact]
+    public void Engine_ResumeWhileLocked_StaysLockedUntilUnlocked()
+    {
+        using var engine = new ActivityTrackingEngine(_repo, _fg, _idle, new ApplicationNameResolver(), _clock, hookSystemEvents: false);
+        engine.Start("Startup");
+
+        _fg.Current = new ForegroundAppSnapshot("code.exe", null, "Chrome_WidgetWin_1");
+        engine.PollOnce();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+
+        engine.HandleSessionLocked();
+        Assert.Equal(TrackingState.Locked, engine.CurrentState);
+
+        engine.HandleSystemSuspend();
+        Assert.Equal(TrackingState.Sleeping, engine.CurrentState);
+
+        // System wakes up while still on the Lock Screen — must NOT resume Active tracking!
+        _clock.Advance(TimeSpan.FromHours(1));
+        engine.HandleSystemResume();
+        Assert.Equal(TrackingState.Locked, engine.CurrentState);
+
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        engine.PollOnce();
+
+        // User unlocks the Lock Screen -> tracking resumes cleanly
+        engine.HandleSessionUnlocked();
+        Assert.Equal(TrackingState.Active, engine.CurrentState);
+
+        engine.PollOnce();
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        engine.Stop("AppExit");
+
+        var totalActive = _repo.GetActivityRecords(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 1))
+            .Sum(r => r.DurationSeconds);
+        Assert.InRange(totalActive, 48, 52);
+    }
+
+    [Fact]
+    public void Engine_BreakReminder_FiresAfterContinuousStreak_AndResetsAfterLockBreak()
+    {
+        var settings = _repo.LoadSettings();
+        settings.BreakReminderEnabled = true;
+        settings.BreakReminderIntervalMinutes = 20;
+        settings.BreakResetIdleMinutes = 2;
+        settings.EnableNotifications = true;
+        _repo.SaveSettings(settings);
+
+        using var engine = new ActivityTrackingEngine(_repo, _fg, _idle, new ApplicationNameResolver(), _clock, hookSystemEvents: false);
+        var reminders = new List<BreakReminderEventArgs>();
+        engine.BreakReminderTriggered += (_, e) => reminders.Add(e);
+
+        engine.Start("Startup");
+
+        // Advance in 30-second ticks (under the 60s unannounced-sleep threshold) across an app switch
+        _fg.Current = new ForegroundAppSnapshot("code.exe", null, "Chrome_WidgetWin_1");
+        engine.PollOnce();
+        for (int i = 0; i < 20; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            engine.PollOnce();
+        }
+        _fg.Current = new ForegroundAppSnapshot("chrome.exe", null, "Chrome_WidgetWin_1");
+        engine.PollOnce();
+        Assert.Empty(reminders);
+
+        for (int i = 0; i < 20; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            engine.PollOnce();
+        }
+        Assert.Single(reminders);
+
+        // Next poll 30 seconds later must not spam another reminder
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        engine.PollOnce();
+        Assert.Single(reminders);
+
+        // Take a 3-minute lock break -> resets continuous stretch timer
+        engine.HandleSessionLocked();
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        engine.HandleSessionUnlocked();
+        engine.PollOnce();
+        Assert.True(engine.GetStatusSnapshot().ContinuousActiveStreak < TimeSpan.FromMinutes(1));
+
+        // Another 20 minutes active -> fires second reminder
+        for (int i = 0; i < 40; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(30));
+            engine.PollOnce();
+        }
+        Assert.Equal(2, reminders.Count);
+
+        engine.Stop("AppExit");
     }
 
     public void Dispose()
