@@ -1,6 +1,8 @@
 ; Inno Setup 6 Script for ScreenTime (Windows 10 / 11 64-bit)
 #define MyAppName "ScreenTime"
-#define MyAppVersion "1.4.0"
+#ifndef MyAppVersion
+#define MyAppVersion "1.4.1"
+#endif
 #define MyAppPublisher "ScreenTime"
 #define MyAppExeName "ScreenTime.exe"
 

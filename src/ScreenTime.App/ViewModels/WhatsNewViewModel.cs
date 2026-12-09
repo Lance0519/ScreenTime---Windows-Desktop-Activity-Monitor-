@@ -20,7 +20,7 @@ public sealed class ReleaseNoteVm
 
 public sealed partial class WhatsNewViewModel : ObservableObject
 {
-    public string CurrentVersionLabel => "v1.4.0";
+    public string CurrentVersionLabel => "v1.4.1";
     public IReadOnlyList<ReleaseNoteVm> Releases { get; }
 
     public WhatsNewViewModel()
@@ -29,10 +29,22 @@ public sealed partial class WhatsNewViewModel : ObservableObject
         [
             new ReleaseNoteVm
             {
+                Version = "v1.4.1",
+                ReleaseDate = "2026-12-09",
+                Headline = "Neutral WCAG AA UI Redesign & Automated Releases",
+                IsLatest = true,
+                Highlights =
+                [
+                    Improved("Rebuilt all six themes (Daylight, Charcoal, Paper, Nord, Forest, Espresso) with solid opaque neutral surfaces, a single primary accent, and WCAG AA contrast; warm neutral Daylight is now the default."),
+                    Improved("Enforced global tabular-nums alignment across metrics, timers, and tables, with unified 1px-divided KPI strips, neutral dot-pill category badges, and hairline-separated lists."),
+                    New("Added 2px keyboard focus rings across all interactive controls, inline loading states during API lookups, actionable Reset Filters empty states, and automated Windows x64 GitHub Releases.")
+                ]
+            },
+            new ReleaseNoteVm
+            {
                 Version = "v1.4.0",
                 ReleaseDate = "2026-12-09",
                 Headline = "Smart App Categorization & Online API Lookup",
-                IsLatest = true,
                 Highlights =
                 [
                     New("Online category lookup API (Wikidata, App Store & Steam Store) with persistent SQLite caching, offline resilience, and a Settings toggle — zero API keys required."),

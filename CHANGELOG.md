@@ -2,6 +2,14 @@
 
 All notable changes to ScreenTime are listed here.
 
+## [1.4.1] - 2026-12-09
+
+### Changed
+- Rebuilt all six themes (`Daylight`, `Charcoal`, `Paper`, `Nord`, `Forest`, `Espresso`) around solid opaque neutral surfaces, a single intentional primary accent, and verified WCAG AA contrast (`>= 4.5:1` text, `>= 3:1` control borders), making warm neutral `Daylight` the default theme.
+- Applied global `tabular-nums` alignment across KPI metrics, stopwatches, percentages, timestamps, and tables; replaced nested row cards and rainbow KPI icon boxes with unified `1px`-divided strips and hairline tables.
+- Added visible `2px` keyboard focus rings across all interactive controls, inline indeterminate loading bars during API category lookups, actionable empty states (`Reset Filters`, period empty states), and automated GitHub Release builds (`.github/workflows/release.yml`).
+- Updated all 10 README UI snapshots and added live-measured Windows Task Manager performance benchmarks (`1.8 MB` startup in tray, `8.5 MB` closed to tray, `0.00%` idle CPU).
+
 ## [1.4.0] - 2026-12-09
 
 ### Added
