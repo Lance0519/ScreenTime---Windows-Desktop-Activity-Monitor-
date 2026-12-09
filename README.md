@@ -129,7 +129,7 @@ This publishes a self-contained 64-bit build to `%LocalAppData%\Programs\ScreenT
 powershell -ExecutionPolicy Bypass -File .\installer\publish.ps1 -BuildInnoInstaller
 ```
 
-This compiles `dist\installer\ScreenTime-Setup-1.3.0-win-x64.exe`.
+This compiles `dist\installer\ScreenTime-Setup-1.4.0-win-x64.exe`.
 
 ## License
 

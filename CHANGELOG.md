@@ -2,6 +2,24 @@
 
 All notable changes to ScreenTime are listed here.
 
+## [1.4.0] - 2026-12-09
+
+### Added
+- Online application category API lookup (`ApplicationCategoryApiService`) using free public APIs (Wikidata, Apple App Store, and Steam Store) with persistent SQLite caching (`CategoryLookupCache`), strict app-name matching, and offline/timeout fallback.
+- **Auto-Detect Categories** toolbar button and per-app **Detect via API** button with source badge (`Auto`, `Api`, `Manual`) in Application History.
+- Clickable **Time by Category** cards on the Dashboard that jump directly to Application History filtered by that category.
+- Online category lookup toggle and **Auto-Detect Uncategorized Apps** action in Settings (only app names are queried; usage times, paths, and window titles never leave your PC).
+- `Category` column in exported summary and raw activity CSV files.
+
+### Changed
+- Expanded local `ApplicationCategoryResolver` to 220+ Windows executables, install-path rules (Steam, Epic, Riot, JetBrains, Adobe, Office, System32), Unreal/DX shipping suffix rules, and PE version metadata inspection.
+- Migrated SQLite schema to v3 with `CategorySource` (`Auto` / `Api` / `Manual`) so manual category overrides are preserved while uncategorized `Other` apps upgrade automatically on startup and as paths/names resolve.
+
+### Fixed
+- In-place `ObservableCollection` syncing in Application History prevents the 5-second auto-refresh from dropping row selection or closing the Category dropdown mid-edit.
+- Fixed `"Studio"` and `"Calculator"` heuristic conflicts (OBS Studio, FL Studio, Clip Studio Paint, and DaVinci Resolve Studio are no longer misclassified as `Development`).
+- Clicking an app on the Dashboard now clears any active Category filter in Application History, and widened the Category badge column to prevent label clipping.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

@@ -20,7 +20,7 @@ public sealed class ReleaseNoteVm
 
 public sealed partial class WhatsNewViewModel : ObservableObject
 {
-    public string CurrentVersionLabel => "v1.3.0";
+    public string CurrentVersionLabel => "v1.4.0";
     public IReadOnlyList<ReleaseNoteVm> Releases { get; }
 
     public WhatsNewViewModel()
@@ -29,10 +29,25 @@ public sealed partial class WhatsNewViewModel : ObservableObject
         [
             new ReleaseNoteVm
             {
+                Version = "v1.4.0",
+                ReleaseDate = "2026-12-09",
+                Headline = "Smart App Categorization & Online API Lookup",
+                IsLatest = true,
+                Highlights =
+                [
+                    New("Online category lookup API (Wikidata, App Store & Steam Store) with persistent SQLite caching, offline resilience, and a Settings toggle — zero API keys required."),
+                    New("Auto-Detect Categories toolbar button, per-app Detect via API button, and Auto/Api/Manual source badge in Application History."),
+                    New("Clickable Time by Category cards on the Dashboard that filter Application History directly, plus Category column in CSV exports."),
+                    Improved("Expanded local category resolver with 220+ known Windows apps, install-path detection (Steam, Epic, Riot, JetBrains, Adobe, Office), and PE metadata fallback."),
+                    Improved("SQLite v3 schema tracks CategorySource so manual overrides are never overwritten while uncategorized apps auto-upgrade on startup."),
+                    Fixed("Application History now updates rows in-place so the 5-second auto-refresh no longer drops selection or closes the Category dropdown while editing, and fixed OBS Studio / FL Studio / Calculator misclassifications.")
+                ]
+            },
+            new ReleaseNoteVm
+            {
                 Version = "v1.3.0",
                 ReleaseDate = "2026-12-08",
                 Headline = "Break Reminders, App Categories, What's New & Engine Reliability",
-                IsLatest = true,
                 Highlights =
                 [
                     New("Break Reminders in Goals: get gentle tray notifications after continuous active stretches (presets: 20m, 45m, 60m, 90m) with live stretch progress and automatic reset after idle or lock breaks."),
