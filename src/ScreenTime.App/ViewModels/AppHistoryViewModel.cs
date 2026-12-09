@@ -59,6 +59,7 @@ public partial class AppHistoryViewModel : ObservableObject
     [ObservableProperty] private DateTime _compareDateB = DateTime.Today;
     [ObservableProperty] private string _compareHeaderA = "Yesterday";
     [ObservableProperty] private string _compareHeaderB = "Today";
+    [ObservableProperty] private bool _hasComparisonRows;
 
     public ObservableCollection<AppUsageRowVm> Applications { get; } = new();
     public ObservableCollection<SessionLogRowVm> RecentSessions { get; } = new();
@@ -172,6 +173,15 @@ public partial class AppHistoryViewModel : ObservableObject
     private void ClearSearch()
     {
         SearchQuery = string.Empty;
+    }
+
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        SearchQuery = string.Empty;
+        SelectedCategoryFilter = "All Categories";
+        SelectedDatePresetIndex = 2;
+        RefreshList();
     }
 
     [RelayCommand]
@@ -524,10 +534,10 @@ public partial class AppHistoryViewModel : ObservableObject
             {
                 Name = app.DisplayName,
                 Values = report.DailyHistory.Select(d => Math.Round(d.ActiveTime.TotalMinutes, 1)).ToArray(),
-                Fill = new SolidColorPaint(theme.ChartSecondary),
-                MaxBarWidth = 22,
-                Rx = 4,
-                Ry = 4
+                Fill = new SolidColorPaint(theme.ChartPrimary),
+                MaxBarWidth = 20,
+                Rx = 3,
+                Ry = 3
             }
         ];
         DetailXAxes =
@@ -596,5 +606,6 @@ public partial class AppHistoryViewModel : ObservableObject
                 DeltaColorHex = color
             });
         }
+        HasComparisonRows = ComparisonRows.Count > 0;
     }
 }

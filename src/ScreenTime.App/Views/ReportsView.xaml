@@ -3,12 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              Style="{StaticResource AnimatedPageStyle}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,16">
         <StackPanel>
-            <!-- Period Bar with Segmented Pill Switcher -->
-            <Border Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,0,16">
+            <!-- Period Switcher & CSV Export Bar -->
+            <Border Style="{StaticResource CardStyle}" Padding="14,12" Margin="0,0,0,16">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="Export Summary CSV" Style="{StaticResource SecondaryButtonStyle}"
                                 Command="{Binding ExportSummaryCsvCommand}" Margin="0,0,8,0" />
                         <Button Content="Export Activity Log" Style="{StaticResource SecondaryButtonStyle}"
@@ -17,7 +17,7 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                BorderThickness="1" CornerRadius="9" Padding="3" Margin="0,0,16,0">
+                                BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,16,0">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Content="Daily" GroupName="ReportPeriod" Style="{StaticResource SegmentedPillStyle}"
                                              IsChecked="{Binding SelectedPeriodIndex, Converter={StaticResource EqToBool}, ConverterParameter=0}" />
@@ -28,17 +28,17 @@
                             </StackPanel>
                         </Border>
 
-                        <Button Content="◀" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
-                                ToolTip="Previous period"
+                        <Button Content="◀" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4"
+                                ToolTip="Previous period" AutomationProperties.Name="Previous period"
                                 Command="{Binding ShiftPeriodCommand}" CommandParameter="-1" />
-                        <TextBlock Text="{Binding PeriodRangeLabel}" FontSize="14" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="14,0" />
-                        <Button Content="▶" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
-                                ToolTip="Next period"
+                        <TextBlock Text="{Binding PeriodRangeLabel}" FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="12,0" />
+                        <Button Content="▶" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4"
+                                ToolTip="Next period" AutomationProperties.Name="Next period"
                                 IsEnabled="{Binding IsViewingCurrentPeriod, Converter={StaticResource InvBoolConverter}}"
                                 Command="{Binding ShiftPeriodCommand}" CommandParameter="1" />
                         <Button Content="Current" Style="{StaticResource PrimaryButtonStyle}"
-                                Padding="12,5" Margin="10,0,0,0"
+                                Padding="12,5" Margin="8,0,0,0"
                                 Visibility="{Binding IsViewingCurrentPeriod, Converter={StaticResource InvBoolToVis}}"
                                 Command="{Binding JumpToCurrentCommand}" />
                     </StackPanel>
@@ -47,80 +47,109 @@
 
             <TextBlock Text="{Binding ExportStatusMessage}"
                        Visibility="{Binding ExportStatusMessage, Converter={StaticResource NonEmptyStrToVis}}"
-                       Foreground="{DynamicResource AccentEmeraldBrush}" FontSize="12.5" Margin="4,-8,0,12" />
+                       Foreground="{DynamicResource AccentEmeraldBrush}" FontSize="12" FontWeight="Medium" Margin="2,-8,0,12" />
 
-            <!-- Summary Cards -->
-            <UniformGrid Columns="4" Margin="0,0,0,16">
-                <Border Style="{StaticResource KpiCardStyle}" Margin="0,0,10,0">
-                    <StackPanel>
-                        <TextBlock Text="ACTIVE TIME" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding TotalActiveDisplay}" FontSize="24" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource KpiCardStyle}" Margin="5,0,5,0">
-                    <StackPanel>
-                        <TextBlock Text="IDLE TIME" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding TotalIdleDisplay}" FontSize="24" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentAmberBrush}" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource KpiCardStyle}" Margin="5,0,5,0">
-                    <StackPanel>
-                        <TextBlock Text="DAILY AVERAGE / WINDOW" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding DailyAverageDisplay}" FontSize="20" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentEmeraldBrush}" Margin="0,8,0,0" />
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource KpiCardStyle}" Margin="10,0,0,0">
-                    <StackPanel>
-                        <TextBlock Text="TOP APPLICATION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding TopAppDisplay}" FontSize="20" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
+            <!-- Unified 4-Column Summary Strip (1px hairline dividers, tabular figures) -->
+            <Border Background="{DynamicResource BgCardBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1" CornerRadius="8" ClipToBounds="True" Margin="0,0,0,16">
+                <UniformGrid Columns="4" Margin="0,0,-1,-1">
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="ACTIVE TIME" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding TotalActiveDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="IDLE TIME" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding TotalIdleDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="DAILY AVERAGE / WINDOW" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding DailyAverageDisplay}" FontSize="20" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="TOP APPLICATION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding TopAppDisplay}" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </Border>
 
             <!-- Period Chart -->
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="260" />
+                        <RowDefinition Height="248" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Usage Timeline" FontSize="15" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                    <TextBlock Text="Usage Timeline" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
                     <lvc:CartesianChart Grid.Row="1"
                                         Series="{Binding ReportSeries}"
                                         XAxes="{Binding ReportXAxes}"
                                         YAxes="{Binding ReportYAxes}"
                                         TooltipTextPaint="{Binding TooltipTextPaint}"
                                         TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
-                                        AnimationsSpeed="00:00:00.25"
+                                        AnimationsSpeed="00:00:00.16"
                                         TooltipPosition="Top" />
                 </Grid>
             </Border>
 
-            <!-- Bottom Split: Top Apps + Computer Startup/Shutdown Sessions -->
+            <!-- Bottom Split: Applications + System Power & Lock Sessions -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="1.2*" />
                     <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="1*" />
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" Style="{StaticResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Text="Applications in Period" FontSize="15" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                        <TextBlock Text="Applications in Period" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                        <Border Visibility="{Binding HasPeriodApps, Converter={StaticResource InvBoolToVis}}"
+                                Style="{StaticResource SubtlePanelStyle}" Padding="20">
+                            <TextBlock Text="No foreground application usage recorded during this period."
+                                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                        </Border>
+
                         <DataGrid ItemsSource="{Binding PeriodTopApps}"
+                                  Visibility="{Binding HasPeriodApps, Converter={StaticResource BoolToVis}}"
                                   Style="{StaticResource ModernDataGridStyle}"
                                   MaxHeight="320">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="APPLICATION" Binding="{Binding DisplayName}" Width="1.5*" FontWeight="SemiBold" />
-                                <DataGridTextColumn Header="USAGE" Binding="{Binding DurationDisplay}" Width="90" />
-                                <DataGridTextColumn Header="SHARE" Binding="{Binding PercentageDisplay}" Width="75" />
-                                <DataGridTextColumn Header="SESSIONS" Binding="{Binding SessionCount}" Width="80" />
+                                <DataGridTextColumn Header="APPLICATION" Binding="{Binding DisplayName}" Width="1.4*" FontWeight="SemiBold" />
+                                <DataGridTemplateColumn Header="CATEGORY" Width="136">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource StatusPillStyle}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                             Fill="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}" />
+                                                    <TextBlock Text="{Binding Category}" FontSize="11.5" FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="USAGE" Binding="{Binding DurationDisplay}" Width="84" FontWeight="SemiBold" />
+                                <DataGridTextColumn Header="SHARE" Binding="{Binding PercentageDisplay}" Width="68" />
+                                <DataGridTextColumn Header="SESSIONS" Binding="{Binding SessionCount}" Width="74" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
@@ -128,11 +157,19 @@
 
                 <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Text="Computer Power &amp; Lock Sessions" FontSize="15" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+                        <TextBlock Text="Power &amp; Lock Sessions" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,2" />
                         <TextBlock Text="Startup, shutdown, sleep, hibernation, and lock screen events" FontSize="12"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+
+                        <Border Visibility="{Binding HasSystemSessions, Converter={StaticResource InvBoolToVis}}"
+                                Style="{StaticResource SubtlePanelStyle}" Padding="20">
+                            <TextBlock Text="No power or lock sessions logged for this period."
+                                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                        </Border>
+
                         <DataGrid ItemsSource="{Binding SystemSessions}"
+                                  Visibility="{Binding HasSystemSessions, Converter={StaticResource BoolToVis}}"
                                   Style="{StaticResource ModernDataGridStyle}"
                                   MaxHeight="320">
                             <DataGrid.Columns>
@@ -140,9 +177,13 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding KindLabel}" FontWeight="SemiBold"
-                                                           Foreground="{Binding BadgeColorHex, Converter={StaticResource HexToBrush}}" />
-                                                <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                             Fill="{Binding BadgeColorHex, Converter={StaticResource HexToBrush}}" />
+                                                    <TextBlock Text="{Binding KindLabel}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                </StackPanel>
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="13,1,0,0">
                                                     <Run Text="{Binding StartReason, Mode=OneWay}" />
                                                     <Run Text=" → " />
                                                     <Run Text="{Binding EndReason, Mode=OneWay}" />

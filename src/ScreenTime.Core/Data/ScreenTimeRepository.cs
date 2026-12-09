@@ -1126,7 +1126,7 @@ public sealed class ScreenTimeRepository
             [nameof(AppSettings.StartWithWindows)] = settings.StartWithWindows.ToString(),
             [nameof(AppSettings.MinimizeToTray)] = settings.MinimizeToTray.ToString(),
             [nameof(AppSettings.EnableNotifications)] = settings.EnableNotifications.ToString(),
-            [nameof(AppSettings.Theme)] = IsSupportedTheme(settings.Theme) ? settings.Theme : "Dark",
+            [nameof(AppSettings.Theme)] = IsSupportedTheme(settings.Theme) ? settings.Theme : "Light",
             [nameof(AppSettings.MergeShortGapSeconds)] = Math.Clamp(settings.MergeShortGapSeconds, 0, 30).ToString(CultureInfo.InvariantCulture),
             [nameof(AppSettings.BreakReminderEnabled)] = settings.BreakReminderEnabled.ToString(),
             [nameof(AppSettings.BreakReminderIntervalMinutes)] = Math.Clamp(settings.BreakReminderIntervalMinutes, 5, 240).ToString(CultureInfo.InvariantCulture),

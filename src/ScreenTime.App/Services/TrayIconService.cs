@@ -83,11 +83,7 @@ public sealed class TrayIconService : IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
 
-            using var bgBrush = new LinearGradientBrush(
-                new Rectangle(0, 0, 32, 32),
-                Color.FromArgb(99, 102, 241),
-                Color.FromArgb(56, 189, 248),
-                45f);
+            using var bgBrush = new SolidBrush(Color.FromArgb(29, 78, 216));
             g.FillEllipse(bgBrush, 1, 1, 30, 30);
 
             using var ringPen = new Pen(Color.White, 2.5f);

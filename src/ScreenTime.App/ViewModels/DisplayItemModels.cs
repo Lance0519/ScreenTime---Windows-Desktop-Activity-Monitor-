@@ -23,7 +23,7 @@ public sealed partial class AppUsageRowVm : ObservableObject
     [ObservableProperty] private int _activeDaysCount;
     [ObservableProperty] private string _firstUsedDisplay = "—";
     [ObservableProperty] private string _lastUsedDisplay = "—";
-    [ObservableProperty] private string _accentHex = "#38BDF8";
+    [ObservableProperty] private string _accentHex = "#1D4ED8";
 
     public string CategoryColorHex => AppCategories.GetColorHex(Category);
     public ImageSource? Icon => AppIconCache.GetIcon(ExecutablePath);
@@ -89,7 +89,7 @@ public sealed class SystemSessionRowVm
     public string StartLocalDisplay { get; init; } = string.Empty;
     public string EndLocalDisplay { get; init; } = string.Empty;
     public string DurationDisplay { get; init; } = string.Empty;
-    public string BadgeColorHex { get; init; } = "#38BDF8";
+    public string BadgeColorHex { get; init; } = "#61615B";
 }
 
 public sealed class SessionLogRowVm

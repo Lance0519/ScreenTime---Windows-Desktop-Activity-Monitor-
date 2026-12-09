@@ -113,21 +113,21 @@ public sealed partial class WhatsNewViewModel : ObservableObject
     private static ChangelogHighlightItem New(string text) => new()
     {
         Kind = "NEW",
-        BadgeColorHex = "#10B981",
+        BadgeColorHex = "#15803D",
         Text = text
     };
 
     private static ChangelogHighlightItem Improved(string text) => new()
     {
         Kind = "IMPROVED",
-        BadgeColorHex = "#38BDF8",
+        BadgeColorHex = "#1D4ED8",
         Text = text
     };
 
     private static ChangelogHighlightItem Fixed(string text) => new()
     {
         Kind = "FIXED",
-        BadgeColorHex = "#8B5CF6",
+        BadgeColorHex = "#B45309",
         Text = text
     };
 }

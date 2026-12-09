@@ -96,7 +96,7 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; } = false;
     public bool MinimizeToTray { get; set; } = true;
     public bool EnableNotifications { get; set; } = true;
-    public string Theme { get; set; } = "Dark";
+    public string Theme { get; set; } = "Light";
     public List<string> CustomExcludedExecutables { get; set; } = new();
     public int MergeShortGapSeconds { get; set; } = 3;
     public bool BreakReminderEnabled { get; set; } = false;

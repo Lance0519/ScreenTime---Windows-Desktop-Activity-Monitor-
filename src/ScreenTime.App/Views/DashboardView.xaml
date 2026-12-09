@@ -4,143 +4,124 @@
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              Style="{StaticResource AnimatedPageStyle}"
              SizeChanged="OnDashboardSizeChanged">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,16">
         <StackPanel>
             <!-- Day Switcher Bar -->
-            <DockPanel Margin="0,0,0,12">
+            <DockPanel Margin="0,0,0,16">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="◀" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5"
-                            ToolTip="Previous day"
+                    <Button Content="◀" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4"
+                            ToolTip="Previous day" AutomationProperties.Name="Previous day"
                             Command="{Binding ShiftDayCommand}" CommandParameter="-1" />
                     <Border Background="{DynamicResource BgCardBrush}"
                             BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="1"
-                            CornerRadius="8"
+                            CornerRadius="6"
                             Padding="14,6"
                             Margin="8,0">
                         <TextBlock Text="{Binding SelectedDateLabel}" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                     </Border>
-                    <Button Content="▶" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5"
-                            ToolTip="Next day"
+                    <Button Content="▶" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4"
+                            ToolTip="Next day" AutomationProperties.Name="Next day"
                             IsEnabled="{Binding IsViewingToday, Converter={StaticResource InvBoolConverter}}"
                             Command="{Binding ShiftDayCommand}" CommandParameter="1" />
                     <Button Content="Back to Today" Style="{StaticResource PrimaryButtonStyle}"
-                            Padding="12,5" Margin="10,0,0,0"
+                            Padding="12,5" Margin="8,0,0,0"
                             Visibility="{Binding IsViewingToday, Converter={StaticResource InvBoolToVis}}"
                             Command="{Binding JumpToTodayCommand}" />
                 </StackPanel>
 
                 <TextBlock DockPanel.Dock="Right"
-                           Text="Auto-updating every 5s"
+                           Text="Auto-updates every 5s"
                            Visibility="{Binding IsViewingToday, Converter={StaticResource BoolToVis}}"
-                           FontSize="11.5"
+                           FontSize="12"
                            Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Right" />
             </DockPanel>
 
-            <!-- Row 1: 5 Responsive KPI Overview Cards -->
-            <UniformGrid x:Name="KpiGrid" Columns="5" Margin="0,0,0,14">
-                <!-- Total Screen Time -->
-                <Border Style="{StaticResource KpiCardStyle}" Margin="0,0,8,8">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintPrimaryBrush}">
-                                <Path Data="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z M12,7 V12 L15.5,14"
-                                      Stroke="{DynamicResource AccentPrimaryBrush}" StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" />
-                            </Border>
-                            <TextBlock Text="{Binding TotalKpiHeader}" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding TodayTotalDisplay}" FontSize="25" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,4" />
-                        <TextBlock Text="{Binding TodayTotalSubtitle}" FontSize="11.5"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding TodayTotalSubtitle}" />
-                    </StackPanel>
-                </Border>
+            <!-- Unified KPI Summary Strip (1px dividers, typographic hierarchy, zero decorative icon boxes) -->
+            <Border Background="{DynamicResource BgCardBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    ClipToBounds="True"
+                    Margin="0,0,0,16">
+                <UniformGrid x:Name="KpiGrid" Columns="5" Margin="0,0,-1,-1">
+                    <!-- Total Screen Time -->
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding TotalKpiHeader}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding TodayTotalDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding TodayTotalSubtitle}" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding TodayTotalSubtitle}" />
+                        </StackPanel>
+                    </Border>
 
-                <!-- Active Time -->
-                <Border Style="{StaticResource KpiCardStyle}" Margin="4,0,4,8">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintEmeraldBrush}">
-                                <Path Data="M4,12 L9,17 L20,6"
-                                      Stroke="{DynamicResource AccentEmeraldBrush}" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stretch="Uniform" />
-                            </Border>
-                            <TextBlock Text="ACTIVE TIME" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding ActiveTimeDisplay}" FontSize="25" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentEmeraldBrush}" Margin="0,8,0,4" />
-                        <TextBlock Text="{Binding ActiveTimeSubtitle}" FontSize="11.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
+                    <!-- Active Time -->
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="ACTIVE TIME" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding ActiveTimeDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding ActiveTimeSubtitle}" FontSize="12"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
 
-                <!-- Idle Time -->
-                <Border Style="{StaticResource KpiCardStyle}" Margin="4,0,4,8">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintAmberBrush}">
-                                <Path Data="M8,6 V18 M16,6 V18"
-                                      Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="2.2"
-                                      StrokeStartLineCap="Round" Width="12" Height="14" Stretch="Uniform" />
-                            </Border>
-                            <TextBlock Text="IDLE TIME" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding IdleTimeDisplay}" FontSize="25" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentAmberBrush}" Margin="0,8,0,4" />
-                        <TextBlock Text="{Binding IdleTimeSubtitle}" FontSize="11.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
+                    <!-- Idle Time -->
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="IDLE TIME" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding IdleTimeDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding IdleTimeSubtitle}" FontSize="12"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
 
-                <!-- Most Used Application -->
-                <Border Style="{StaticResource KpiCardStyle}" Margin="4,0,4,8">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintPurpleBrush}">
-                                <Path Data="M12,2 L15,9 L22,9.5 L16.5,14 L18,21 L12,17.2 L6,21 L7.5,14 L2,9.5 L9,9 Z"
-                                      Stroke="{DynamicResource AccentPurpleBrush}" StrokeThickness="1.7"
-                                      Width="14" Height="14" Stretch="Uniform" />
-                            </Border>
-                            <TextBlock Text="MOST USED APP" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding MostUsedAppName}" FontSize="19.5" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,10,0,5"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding MostUsedAppName}" />
-                        <TextBlock Text="{Binding MostUsedAppSubtitle}" FontSize="11.5"
-                                   Foreground="{DynamicResource AccentPurpleBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
+                    <!-- Most Used Application -->
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="MOST USED APP" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding MostUsedAppName}" FontSize="18" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,9,0,6"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding MostUsedAppName}" />
+                            <TextBlock Text="{Binding MostUsedAppSubtitle}" FontSize="12"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
 
-                <!-- Applications Used -->
-                <Border Style="{StaticResource KpiCardStyle}" Margin="8,0,0,8">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Right" Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TintIndigoBrush}">
-                                <Path Data="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z"
-                                      Fill="{DynamicResource AccentIndigoBrush}" Width="13" Height="13" Stretch="Uniform" />
-                            </Border>
-                            <TextBlock Text="{Binding AppsKpiHeader}" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding AppsUsedCountDisplay}" FontSize="25" FontWeight="Bold"
-                                   Foreground="{DynamicResource AccentIndigoBrush}" Margin="0,8,0,4" />
-                        <TextBlock Text="{Binding AppsUsedSubtitle}" FontSize="11.5"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
+                    <!-- Applications Used -->
+                    <Border Padding="16,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,1">
+                        <StackPanel>
+                            <TextBlock Text="{Binding AppsKpiHeader}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding AppsUsedCountDisplay}" FontSize="24" FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding AppsUsedSubtitle}" FontSize="12"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </Border>
 
-            <!-- Daily Goal & Focus Progress Strip -->
-            <Border Style="{StaticResource CardStyle}" Padding="16,13" Margin="0,0,0,16">
+            <!-- Daily Target Progress Strip (Neutral surface + semantic dot) -->
+            <Border Style="{StaticResource CardStyle}" Padding="16,12" Margin="0,0,0,16">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -149,23 +130,29 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <Border CornerRadius="7" Padding="9,4" Margin="0,0,10,0"
-                                Background="{Binding DailyGoalBarColor, Converter={StaticResource HexToBrush}}">
-                            <TextBlock Text="{Binding DailyGoalBadgeText}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                        <Border Style="{StaticResource StatusPillStyle}" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                         Fill="{Binding DailyGoalBarColor, Converter={StaticResource HexToBrush}}" />
+                                <TextBlock Text="{Binding DailyGoalBadgeText}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </StackPanel>
                         </Border>
-                        <TextBlock Text="{Binding FocusRatioText}" FontSize="12" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding FocusRatioText}" FontSize="12" FontWeight="Medium"
+                                   Typography.NumeralAlignment="Tabular"
                                    Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{Binding DailyGoalSummary}" FontSize="12.5" FontWeight="Medium"
+                                   Typography.NumeralAlignment="Tabular"
                                    Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                         <ProgressBar Minimum="0" Maximum="100"
                                      Value="{Binding DailyGoalPercent, Mode=OneWay}"
                                      Visibility="{Binding HasDailyGoal, Converter={StaticResource BoolToVis}}"
                                      Style="{StaticResource ModernProgressBarStyle}"
                                      Foreground="{Binding DailyGoalBarColor, Converter={StaticResource HexToBrush}}"
-                                     Height="6" Margin="0,7,0,0" />
+                                     Height="5" Margin="0,6,0,0" />
                     </StackPanel>
 
                     <Button Grid.Column="2" Content="Manage Goals" Style="{StaticResource SecondaryButtonStyle}"
@@ -173,7 +160,7 @@
                 </Grid>
             </Border>
 
-            <!-- Row 2: Hourly Screen Time Distribution + Centered Donut Breakdown with Share Legend -->
+            <!-- Row 2: Hourly Screen Time Distribution + Application Breakdown -->
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.5*" />
@@ -185,12 +172,12 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="236" />
+                            <RowDefinition Height="228" />
                         </Grid.RowDefinitions>
-                        <StackPanel Margin="0,0,0,10">
-                            <TextBlock Text="Hourly Screen Time Distribution" FontSize="15" FontWeight="SemiBold"
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock Text="Hourly Screen Time Distribution" FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="Active and idle minutes per hour" FontSize="12"
+                            <TextBlock Text="Active and idle minutes recorded per hour" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                         </StackPanel>
                         <lvc:CartesianChart Grid.Row="1"
@@ -199,20 +186,19 @@
                                             YAxes="{Binding HourlyYAxes}"
                                             TooltipTextPaint="{Binding TooltipTextPaint}"
                                             TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
-                                            AnimationsSpeed="00:00:00.22"
+                                            AnimationsSpeed="00:00:00.16"
                                             TooltipPosition="Top" />
                     </Grid>
                 </Border>
 
-                <!-- Donut Chart with Center Active Stat + Custom Percentage Legend -->
                 <Border Grid.Column="2" Style="{StaticResource CardStyle}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="236" />
+                            <RowDefinition Height="228" />
                         </Grid.RowDefinitions>
-                        <StackPanel Margin="0,0,0,10">
-                            <TextBlock Text="Application Breakdown" FontSize="15" FontWeight="SemiBold"
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock Text="Application Breakdown" FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                             <TextBlock Text="Share of active screen time" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
@@ -220,42 +206,42 @@
 
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="184" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Centered Donut + Inner Hole Stat -->
                             <Grid Grid.Column="0">
                                 <lvc:PieChart Series="{Binding BreakdownSeries}"
                                               TooltipTextPaint="{Binding TooltipTextPaint}"
                                               TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
-                                              AnimationsSpeed="00:00:00.22"
+                                              AnimationsSpeed="00:00:00.16"
                                               LegendPosition="Hidden" />
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                                    <TextBlock Text="{Binding ActiveTimeDisplay}" FontSize="17" FontWeight="Bold"
+                                    <TextBlock Text="{Binding ActiveTimeDisplay}" FontSize="16" FontWeight="SemiBold"
+                                               Typography.NumeralAlignment="Tabular"
                                                Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Active" FontSize="10.5" FontWeight="Medium"
+                                    <TextBlock Text="Active" FontSize="11"
                                                Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Custom Legend with App Name & Exact % Share -->
-                            <ItemsControl Grid.Column="1" ItemsSource="{Binding BreakdownLegend}" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding BreakdownLegend}" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="0,4.5">
+                                        <Grid Margin="0,4">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="14" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Ellipse Grid.Column="0" Width="9" Height="9" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                            <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center" HorizontalAlignment="Left"
                                                      Fill="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" FontWeight="Medium"
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5"
                                                        Foreground="{DynamicResource TextPrimaryBrush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"
                                                        ToolTip="{Binding DurationText}" />
                                             <TextBlock Grid.Column="2" Text="{Binding ShareText}" FontSize="12" FontWeight="SemiBold"
+                                                       Typography.NumeralAlignment="Tabular"
                                                        Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                         </Grid>
                                     </DataTemplate>
@@ -266,7 +252,7 @@
                 </Border>
             </Grid>
 
-            <!-- Row 3: Daily Screen Time Trend + Weekly Comparison -->
+            <!-- Row 3: Daily Trend + Weekly Comparison -->
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.25*" />
@@ -278,12 +264,12 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="230" />
+                            <RowDefinition Height="224" />
                         </Grid.RowDefinitions>
-                        <DockPanel Margin="0,0,0,10">
+                        <DockPanel Margin="0,0,0,12">
                             <Border DockPanel.Dock="Right" Background="{DynamicResource BgInputBrush}"
                                     BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
-                                    CornerRadius="9" Padding="3" VerticalAlignment="Center">
+                                    CornerRadius="6" Padding="2" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Content="7D" GroupName="TrendRange" Style="{StaticResource SegmentedPillStyle}"
                                                  IsChecked="{Binding SelectedTrendDays, Converter={StaticResource EqToBool}, ConverterParameter=7}" />
@@ -294,9 +280,9 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel>
-                                <TextBlock Text="Daily Screen Time Trend" FontSize="15" FontWeight="SemiBold"
+                                <TextBlock Text="Daily Screen Time Trend" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Daily active and idle hours (dashed line = daily target)" FontSize="12"
+                                <TextBlock Text="Daily active and idle hours (dashed line marks daily target)" FontSize="12"
                                            Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
@@ -307,7 +293,7 @@
                                             Sections="{Binding TrendSections}"
                                             TooltipTextPaint="{Binding TooltipTextPaint}"
                                             TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
-                                            AnimationsSpeed="00:00:00.22"
+                                            AnimationsSpeed="00:00:00.16"
                                             TooltipPosition="Top" />
                     </Grid>
                 </Border>
@@ -316,18 +302,19 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="230" />
+                            <RowDefinition Height="224" />
                         </Grid.RowDefinitions>
-                        <DockPanel Margin="0,0,0,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource NavActiveBgBrush}"
-                                    CornerRadius="8" Padding="10,4" VerticalAlignment="Center">
+                        <DockPanel Margin="0,0,0,12">
+                            <Border DockPanel.Dock="Right" Style="{StaticResource StatusPillStyle}" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding WeeklyDeltaBadge}" FontSize="11.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                             </Border>
                             <StackPanel>
-                                <TextBlock Text="Weekly Comparison" FontSize="15" FontWeight="SemiBold"
+                                <TextBlock Text="Weekly Comparison" FontSize="14" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="{Binding WeeklySummarySubtitle}" FontSize="12"
+                                           Typography.NumeralAlignment="Tabular"
                                            Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
@@ -337,23 +324,23 @@
                                             YAxes="{Binding WeeklyYAxes}"
                                             TooltipTextPaint="{Binding TooltipTextPaint}"
                                             TooltipBackgroundPaint="{Binding TooltipBackgroundPaint}"
-                                            AnimationsSpeed="00:00:00.22"
+                                            AnimationsSpeed="00:00:00.16"
                                             TooltipPosition="Top" />
                     </Grid>
                 </Border>
             </Grid>
 
-            <!-- Row 3.5: Category Breakdown -->
+            <!-- Row 4: Time by Category -->
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16"
                     Visibility="{Binding HasCategories, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                        <TextBlock DockPanel.Dock="Right" Text="Click a category to filter App History" FontSize="12"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                    <DockPanel Margin="0,0,0,12">
+                        <TextBlock DockPanel.Dock="Right" Text="Select a category to filter App History" FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                         <StackPanel>
-                            <TextBlock Text="Time by Category" FontSize="15" FontWeight="SemiBold"
+                            <TextBlock Text="Time by Category" FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="Automatic local + online API app grouping for the selected day" FontSize="12"
+                            <TextBlock Text="Grouped automatically by local rules and online lookup" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
@@ -366,29 +353,32 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Style="{StaticResource ClickableRowButtonStyle}"
-                                        Padding="12,10" Margin="4"
+                                <Button Style="{StaticResource InteractiveTileButtonStyle}"
+                                        Margin="0,0,8,8"
                                         Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding Category}">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding PercentageDisplay}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Typography.NumeralAlignment="Tabular"
                                                        Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                <Ellipse Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center"
                                                          Fill="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
                                                 <TextBlock Text="{Binding Category}" FontSize="12.5" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding AppsCountDisplay}" FontSize="11"
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding AppsCountDisplay}" FontSize="11.5"
+                                                       Typography.NumeralAlignment="Tabular"
                                                        Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" />
-                                            <TextBlock Text="{Binding DurationDisplay}" FontSize="16" FontWeight="Bold"
+                                            <TextBlock Text="{Binding DurationDisplay}" FontSize="16" FontWeight="SemiBold"
+                                                       Typography.NumeralAlignment="Tabular"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                                         </DockPanel>
                                         <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percentage, Mode=OneWay}"
-                                                     Height="5"
+                                                     Height="4"
                                                      Style="{StaticResource ModernProgressBarStyle}"
                                                      Foreground="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
                                     </StackPanel>
@@ -399,29 +389,56 @@
                 </StackPanel>
             </Border>
 
-            <!-- Row 4: Interactive Most-Used Applications Ranking -->
+            <!-- Row 5: Hairline-Separated Most-Used Applications List -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,12">
-                        <TextBlock DockPanel.Dock="Right" Text="Select any app for detailed history" FontSize="12"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right" Text="Click any row to inspect history" FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                         <StackPanel>
-                            <TextBlock Text="{Binding TopAppsSectionTitle}" FontSize="15" FontWeight="SemiBold"
+                            <TextBlock Text="{Binding TopAppsSectionTitle}" FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                             <TextBlock Text="Ranked by active foreground duration" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- Friendly Empty State -->
+                    <!-- Actionable Empty State -->
                     <Border Visibility="{Binding HasTopApplications, Converter={StaticResource InvBoolToVis}}"
-                            Background="{DynamicResource BgInputBrush}" CornerRadius="10" Padding="24" Margin="0,4">
+                            Style="{StaticResource SubtlePanelStyle}" Padding="24" Margin="0,4">
                         <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="No foreground application activity recorded for this day" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock Text="No foreground activity recorded for this day" FontSize="13.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Switch between apps as usual. ScreenTime records foreground usage automatically."
+                            <TextBlock Text="Foreground usage is recorded automatically as you switch between desktop apps."
                                        FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                            <Button Content="Back to Today" Style="{StaticResource SecondaryButtonStyle}"
+                                    Margin="0,12,0,0" HorizontalAlignment="Center"
+                                    Visibility="{Binding IsViewingToday, Converter={StaticResource InvBoolToVis}}"
+                                    Command="{Binding JumpToTodayCommand}" />
                         </StackPanel>
+                    </Border>
+
+                    <!-- Table Column Header -->
+                    <Border Visibility="{Binding HasTopApplications, Converter={StaticResource BoolToVis}}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                            Padding="8,0,8,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32" />
+                                <ColumnDefinition Width="36" />
+                                <ColumnDefinition Width="1.3*" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="88" />
+                                <ColumnDefinition Width="64" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="#" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="2" Text="APPLICATION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="3" Text="CATEGORY" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="4" Text="DISTRIBUTION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="5" Text="DURATION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="6" Text="SHARE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                        </Grid>
                     </Border>
 
                     <ItemsControl ItemsSource="{Binding TopApplications}"
@@ -433,51 +450,67 @@
                                         CommandParameter="{Binding ApplicationId}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="30" />
-                                            <ColumnDefinition Width="38" />
-                                            <ColumnDefinition Width="1.25*" />
-                                            <ColumnDefinition Width="1.4*" />
-                                            <ColumnDefinition Width="95" />
-                                            <ColumnDefinition Width="68" />
+                                            <ColumnDefinition Width="32" />
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="1.3*" />
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="88" />
+                                            <ColumnDefinition Width="64" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat=#{0}}"
-                                                   FontWeight="SemiBold" FontSize="12.5"
+                                        <TextBlock Grid.Column="0" Text="{Binding Rank}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   FontWeight="Medium" FontSize="12.5"
                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                    VerticalAlignment="Center" />
 
-                                        <Grid Grid.Column="1" Width="28" Height="28" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                            <Border CornerRadius="7" Background="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
+                                        <Grid Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                            <Border CornerRadius="5"
+                                                    Background="{DynamicResource BgInputBrush}"
+                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                    BorderThickness="1"
                                                     Visibility="{Binding HasIcon, Converter={StaticResource InvBoolToVis}}">
-                                                <TextBlock Text="{Binding Monogram}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                                <TextBlock Text="{Binding Monogram}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           FontWeight="SemiBold" FontSize="11"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
-                                            <Image Source="{Binding Icon}" Width="24" Height="24"
+                                            <Image Source="{Binding Icon}" Width="20" Height="20"
                                                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
                                         </Grid>
 
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0,12,0">
-                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5"
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}">
-                                                <Run Text="{Binding Category, Mode=OneWay}" FontWeight="SemiBold" Foreground="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}" />
-                                                <Run Text=" · " />
                                                 <Run Text="{Binding ExecutableName, Mode=OneWay}" />
                                                 <Run Text=" · " />
                                                 <Run Text="{Binding SessionsDisplay, Mode=OneWay}" />
                                             </TextBlock>
                                         </StackPanel>
 
-                                        <ProgressBar Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding Percentage, Mode=OneWay}"
-                                                     Style="{StaticResource ModernProgressBarStyle}"
-                                                     Foreground="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
-                                                     VerticalAlignment="Center" Margin="0,0,16,0" />
+                                        <Border Grid.Column="3" Style="{StaticResource StatusPillStyle}"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                         Fill="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}" />
+                                                <TextBlock Text="{Binding Category}" FontSize="11.5" FontWeight="Medium"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
 
-                                        <TextBlock Grid.Column="4" Text="{Binding DurationDisplay}" FontWeight="Bold" FontSize="13.5"
+                                        <ProgressBar Grid.Column="4" Minimum="0" Maximum="100" Value="{Binding Percentage, Mode=OneWay}"
+                                                     Style="{StaticResource ModernProgressBarStyle}"
+                                                     Foreground="{DynamicResource AccentPrimaryBrush}"
+                                                     Height="4" VerticalAlignment="Center" Margin="0,0,16,0" />
+
+                                        <TextBlock Grid.Column="5" Text="{Binding DurationDisplay}" FontWeight="SemiBold" FontSize="13"
+                                                   Typography.NumeralAlignment="Tabular"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
 
-                                        <TextBlock Grid.Column="5" Text="{Binding PercentageDisplay}" FontSize="12.5"
+                                        <TextBlock Grid.Column="6" Text="{Binding PercentageDisplay}" FontSize="12.5"
+                                                   Typography.NumeralAlignment="Tabular"
                                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>

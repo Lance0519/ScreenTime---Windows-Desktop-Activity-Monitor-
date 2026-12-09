@@ -43,14 +43,14 @@ public static class AppCategories
 
     private static readonly Dictionary<string, string> ColorMap = new(StringComparer.OrdinalIgnoreCase)
     {
-        [Development] = "#6366F1",
-        [Productivity] = "#10B981",
-        [Browsing] = "#38BDF8",
-        [Communication] = "#8B5CF6",
-        [Design] = "#EC4899",
-        [MediaAndGames] = "#F59E0B",
-        [System] = "#64748B",
-        [Other] = "#94A3B8"
+        [Development] = "#2563EB",
+        [Productivity] = "#15803D",
+        [Browsing] = "#0F766E",
+        [Communication] = "#475569",
+        [Design] = "#C2410C",
+        [MediaAndGames] = "#B45309",
+        [System] = "#52525B",
+        [Other] = "#71717A"
     };
 
     public static string Normalize(string? category)

@@ -42,7 +42,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _enableNotifications = true;
     [ObservableProperty] private bool _enableOnlineCategoryLookup = true;
     [ObservableProperty] private bool _isAutoCategorizing;
-    [ObservableProperty] private string _selectedThemeKey = "Dark";
+    [ObservableProperty] private string _selectedThemeKey = "Light";
     [ObservableProperty] private string _newExcludedExe = string.Empty;
     [ObservableProperty] private string _databasePath = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;

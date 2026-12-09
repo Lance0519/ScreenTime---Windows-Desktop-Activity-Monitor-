@@ -35,7 +35,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     // Live sidebar tracking indicator
     [ObservableProperty] private string _trackingStatusText = "Tracking Active";
-    [ObservableProperty] private string _trackingStatusColor = "#10B981";
+    [ObservableProperty] private string _trackingStatusColor = "#15803D";
     [ObservableProperty] private string _currentAppLabel = "Detecting...";
     [ObservableProperty] private string _currentSessionElapsedText = "0m 00s";
     [ObservableProperty] private bool _isPaused;
@@ -158,7 +158,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             2 => "Usage Reports",
             3 => "Screen Time Goals",
             4 => "Settings",
-            5 => "What's New",
+            5 => "Release Notes",
             _ => "Dashboard"
         };
         PageSubtitle = value switch

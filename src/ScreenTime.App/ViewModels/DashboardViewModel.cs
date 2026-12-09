@@ -19,7 +19,7 @@ public sealed class BreakdownLegendItemVm
     public string Name { get; init; } = string.Empty;
     public string ShareText { get; init; } = string.Empty;
     public string DurationText { get; init; } = string.Empty;
-    public string ColorHex { get; init; } = "#6366F1";
+    public string ColorHex { get; init; } = "#1D4ED8";
 }
 
 public partial class DashboardViewModel : ObservableObject
@@ -467,21 +467,21 @@ public partial class DashboardViewModel : ObservableObject
             {
                 Name = "Active (hrs)",
                 Values = trend.Select(t => t.ActiveHours).ToArray(),
-                Stroke = new SolidColorPaint(theme.ChartSecondary) { StrokeThickness = 3 },
-                Fill = new SolidColorPaint(theme.ChartSecondary.WithAlpha(38)),
-                GeometrySize = SelectedTrendDays <= 14 ? 7 : 0,
-                GeometryFill = new SolidColorPaint(theme.ChartSecondary),
+                Stroke = new SolidColorPaint(theme.ChartPrimary) { StrokeThickness = 2.5f },
+                Fill = new SolidColorPaint(theme.ChartPrimary.WithAlpha(22)),
+                GeometrySize = SelectedTrendDays <= 14 ? 6 : 0,
+                GeometryFill = new SolidColorPaint(theme.ChartPrimary),
                 GeometryStroke = new SolidColorPaint(theme.ChartCardBg) { StrokeThickness = 2 },
-                LineSmoothness = 0.35
+                LineSmoothness = 0.2
             },
             new LineSeries<double>
             {
                 Name = "Idle (hrs)",
                 Values = trend.Select(t => t.IdleHours).ToArray(),
-                Stroke = new SolidColorPaint(theme.ChartIdle) { StrokeThickness = 2 },
+                Stroke = new SolidColorPaint(theme.ChartIdle) { StrokeThickness = 1.5f },
                 Fill = null,
                 GeometrySize = 0,
-                LineSmoothness = 0.35
+                LineSmoothness = 0.2
             }
         ];
 
@@ -552,7 +552,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "Selected Week",
                     Values = _weeklyCurrentValues,
-                    Fill = new SolidColorPaint(theme.ChartActive),
+                    Fill = new SolidColorPaint(theme.ChartPrimary),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3
@@ -561,7 +561,7 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     Name = "Prior Week",
                     Values = _weeklyPreviousValues,
-                    Fill = new SolidColorPaint(theme.ChartLabel.WithAlpha(155)),
+                    Fill = new SolidColorPaint(theme.ChartIdle),
                     MaxBarWidth = 14,
                     Rx = 3,
                     Ry = 3

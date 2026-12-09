@@ -30,6 +30,8 @@ public partial class ReportsViewModel : ObservableObject
     [ObservableProperty] private string _dailyAverageDisplay = "0m";
     [ObservableProperty] private string _topAppDisplay = "—";
     [ObservableProperty] private string _exportStatusMessage = string.Empty;
+    [ObservableProperty] private bool _hasPeriodApps;
+    [ObservableProperty] private bool _hasSystemSessions;
 
     [ObservableProperty] private ISeries[] _reportSeries = [];
     [ObservableProperty] private Axis[] _reportXAxes = [];
@@ -196,19 +198,19 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     Name = "Active (hrs)",
                     Values = trend.Select(t => t.ActiveHours).ToArray(),
-                    Fill = new SolidColorPaint(theme.ChartSecondary),
-                    MaxBarWidth = dayCount <= 7 ? 32 : 16,
-                    Rx = 4,
-                    Ry = 4
+                    Fill = new SolidColorPaint(theme.ChartPrimary),
+                    MaxBarWidth = dayCount <= 7 ? 28 : 14,
+                    Rx = 3,
+                    Ry = 3
                 },
                 new StackedColumnSeries<double>
                 {
                     Name = "Idle (hrs)",
                     Values = trend.Select(t => t.IdleHours).ToArray(),
                     Fill = new SolidColorPaint(theme.ChartIdle),
-                    MaxBarWidth = dayCount <= 7 ? 32 : 16,
-                    Rx = 4,
-                    Ry = 4
+                    MaxBarWidth = dayCount <= 7 ? 28 : 14,
+                    Rx = 3,
+                    Ry = 3
                 }
             ];
             ReportXAxes =
@@ -251,6 +253,7 @@ public partial class ReportsViewModel : ObservableObject
                 DisplayName = app.DisplayName,
                 ExecutableName = app.ExecutableName,
                 ExecutablePath = app.ExecutablePath,
+                Category = app.Category,
                 TotalDuration = app.TotalDuration,
                 SessionCount = app.SessionCount,
                 Percentage = app.PercentageOfActive,
@@ -259,6 +262,7 @@ public partial class ReportsViewModel : ObservableObject
                 LastUsedDisplay = app.LastUsedLocal?.ToString("MMM d, HH:mm") ?? "—"
             });
         }
+        HasPeriodApps = PeriodTopApps.Count > 0;
 
         // Computer startup / shutdown / lock / sleep sessions
         var sessions = _repository.GetSystemSessions(start, end);
@@ -285,11 +289,12 @@ public partial class ReportsViewModel : ObservableObject
                 {
                     SystemSessionKind.Awake => theme.StatusGoodHex,
                     SystemSessionKind.Locked => theme.StatusWarnHex,
-                    SystemSessionKind.Sleeping => theme.PreviewAccentHex,
-                    _ => theme.PreviewSecondaryHex
+                    SystemSessionKind.Sleeping => theme.StatusMutedHex,
+                    _ => theme.StatusMutedHex
                 }
             });
         }
+        HasSystemSessions = SystemSessions.Count > 0;
     }
 
     private (DateOnly Start, DateOnly End) GetCurrentRange()
