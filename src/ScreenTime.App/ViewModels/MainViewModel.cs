@@ -13,11 +13,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly ScreenTimeRepository _repository;
     private readonly ActivityTrackingEngine _engine;
+    private readonly ApplicationCategoryApiService? _categoryApiService;
     private readonly DispatcherTimer _uiRefreshTimer;
     private readonly DispatcherTimer _statusClockTimer;
     private readonly DispatcherTimer _toastTimer;
     private bool _isUiVisible = true;
     private bool _disposed;
+    private int _categoryRefreshQueued;
 
     [ObservableProperty] private int _selectedTabIndex;
     [ObservableProperty] private object? _currentViewModel;
@@ -53,10 +55,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         GoalService goalService,
         ExportService exportService,
         WindowsStartupService startupService,
+        ApplicationCategoryApiService? categoryApiService = null,
         int initialTabIndex = 0)
     {
         _repository = repository;
         _engine = engine;
+        _categoryApiService = categoryApiService;
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.2) };
         _toastTimer.Tick += (_, _) =>
@@ -70,18 +74,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
             analytics,
             goalService,
             onSelectApp: OpenAppInHistory,
+            onSelectCategory: OpenCategoryInHistory,
             onOpenGoals: () => SelectedTabIndex = 3);
 
         AppHistory = new AppHistoryViewModel(
             repository,
             analytics,
+            categoryApiService: categoryApiService,
             onSetLimitForApp: OpenGoalForApp,
             onAppExcluded: OnAppExcludedFromHistory,
+            onCategoryChanged: OnCategoryChangedFromHistory,
             notifyToast: ShowToast);
 
         Reports = new ReportsViewModel(repository, analytics, exportService, ShowToast);
         Goals = new GoalsViewModel(repository, goalService, engine, ShowToast);
-        Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied, ShowToast);
+        Settings = new SettingsViewModel(repository, engine, startupService, OnSettingsApplied, categoryApiService, ShowToast);
         WhatsNew = new WhatsNewViewModel();
 
         SyncSelectedTheme();
@@ -89,6 +96,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _engine.StatusChanged += OnEngineStatusChanged;
         _engine.DataUpdated += OnEngineDataUpdated;
         _engine.BreakReminderTriggered += OnBreakReminderTriggered;
+        if (_categoryApiService is not null)
+        {
+            _categoryApiService.CategoryResolved += OnCategoryResolvedByApi;
+        }
 
         _uiRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _uiRefreshTimer.Tick += (_, _) => RefreshVisibleTab();
@@ -235,6 +246,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
         AppHistory.FocusApplication(applicationId);
     }
 
+    private void OpenCategoryInHistory(string category)
+    {
+        SelectedTabIndex = 1;
+        AppHistory.FocusCategory(category);
+    }
+
+    private void OnCategoryChangedFromHistory()
+    {
+        _engine.InvalidateApplicationCache();
+    }
+
     private void OpenGoalForApp(long applicationId)
     {
         SelectedTabIndex = 3;
@@ -293,6 +315,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed || !_isUiVisible) return;
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(RefreshVisibleTab);
+    }
+
+    private void OnCategoryResolvedByApi(object? sender, CategoryResolvedEventArgs e)
+    {
+        if (_disposed || !_isUiVisible) return;
+        if (Interlocked.Exchange(ref _categoryRefreshQueued, 1) == 1) return;
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            Interlocked.Exchange(ref _categoryRefreshQueued, 0);
+            if (_disposed || !_isUiVisible) return;
+            // Only refresh category-bearing tabs so unsaved inputs in Settings/Goals are never overwritten.
+            if (SelectedTabIndex is 0 or 1)
+            {
+                RefreshVisibleTab();
+            }
+        });
     }
 
     private void OnBreakReminderTriggered(object? sender, BreakReminderEventArgs e)
@@ -372,6 +411,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _engine.StatusChanged -= OnEngineStatusChanged;
         _engine.DataUpdated -= OnEngineDataUpdated;
         _engine.BreakReminderTriggered -= OnBreakReminderTriggered;
+        if (_categoryApiService is not null)
+        {
+            _categoryApiService.CategoryResolved -= OnCategoryResolvedByApi;
+        }
 
         CurrentViewModel = null;
         Dashboard.HourlySeries = [];

@@ -73,7 +73,8 @@ public sealed class ScreenTimeDatabase
                 FirstSeenUtc TEXT NOT NULL,
                 LastSeenUtc TEXT NOT NULL,
                 IsExcluded INTEGER NOT NULL DEFAULT 0,
-                Category TEXT NOT NULL DEFAULT 'Other'
+                Category TEXT NOT NULL DEFAULT 'Other',
+                CategorySource TEXT NOT NULL DEFAULT 'Auto'
             );
 
             CREATE TABLE IF NOT EXISTS ActivityRecords (
@@ -136,66 +137,94 @@ public sealed class ScreenTimeDatabase
                 Key TEXT PRIMARY KEY,
                 Value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS CategoryLookupCache (
+                ExecutableName TEXT PRIMARY KEY,
+                QueryTerm TEXT NOT NULL,
+                ResolvedCategory TEXT NULL,
+                Provider TEXT NULL,
+                Description TEXT NULL,
+                CheckedUtc TEXT NOT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
 
-        EnsureApplicationCategoryColumn(conn);
+        EnsureCategorySchemaAndBackfill(conn);
 
         using var verCmd = conn.CreateCommand();
-        verCmd.CommandText = "PRAGMA user_version = 2;";
+        verCmd.CommandText = "PRAGMA user_version = 3;";
         verCmd.ExecuteNonQuery();
     }
 
-    private static void EnsureApplicationCategoryColumn(SqliteConnection conn)
+    private static void EnsureCategorySchemaAndBackfill(SqliteConnection conn)
     {
         bool hasCategory = false;
+        bool hasCategorySource = false;
         using (var info = conn.CreateCommand())
         {
             info.CommandText = "PRAGMA table_info(Applications);";
             using var r = info.ExecuteReader();
             while (r.Read())
             {
-                if (string.Equals(r.GetString(1), "Category", StringComparison.OrdinalIgnoreCase))
+                var col = r.GetString(1);
+                if (string.Equals(col, "Category", StringComparison.OrdinalIgnoreCase))
                 {
                     hasCategory = true;
-                    break;
+                }
+                else if (string.Equals(col, "CategorySource", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasCategorySource = true;
                 }
             }
         }
 
-        if (hasCategory)
-        {
-            return;
-        }
-
         using var tx = conn.BeginTransaction();
-        using (var alter = conn.CreateCommand())
+        if (!hasCategory)
         {
+            using var alter = conn.CreateCommand();
             alter.Transaction = tx;
             alter.CommandText = "ALTER TABLE Applications ADD COLUMN Category TEXT NOT NULL DEFAULT 'Other';";
             alter.ExecuteNonQuery();
         }
 
-        var existingApps = new List<(long Id, string Exe, string Display)>();
+        if (!hasCategorySource)
+        {
+            using var alter = conn.CreateCommand();
+            alter.Transaction = tx;
+            alter.CommandText = "ALTER TABLE Applications ADD COLUMN CategorySource TEXT NOT NULL DEFAULT 'Auto';";
+            alter.ExecuteNonQuery();
+        }
+
+        // Upgrade any non-manual apps still stuck in 'Other' whenever local resolver rules improve.
+        var uncategorizedApps = new List<(long Id, string Exe, string Display, string? Path)>();
         using (var sel = conn.CreateCommand())
         {
             sel.Transaction = tx;
-            sel.CommandText = "SELECT Id, ExecutableName, DisplayName FROM Applications;";
+            sel.CommandText = """
+                SELECT Id, ExecutableName, DisplayName, ExecutablePath
+                FROM Applications
+                WHERE (Category IS NULL OR Category = '' OR Category = 'Other')
+                  AND COALESCE(CategorySource, 'Auto') != 'Manual';
+                """;
             using var r = sel.ExecuteReader();
             while (r.Read())
             {
-                existingApps.Add((r.GetInt64(0), r.GetString(1), r.GetString(2)));
+                uncategorizedApps.Add((
+                    r.GetInt64(0),
+                    r.GetString(1),
+                    r.GetString(2),
+                    r.IsDBNull(3) ? null : r.GetString(3)));
             }
         }
 
-        foreach (var (id, exe, display) in existingApps)
+        foreach (var (id, exe, display, path) in uncategorizedApps)
         {
-            var inferred = ApplicationCategoryResolver.InferCategory(exe, display);
+            var inferred = ApplicationCategoryResolver.InferCategory(exe, display, path);
             if (!string.Equals(inferred, AppCategories.Other, StringComparison.Ordinal))
             {
                 using var upd = conn.CreateCommand();
                 upd.Transaction = tx;
-                upd.CommandText = "UPDATE Applications SET Category = $cat WHERE Id = $id;";
+                upd.CommandText = "UPDATE Applications SET Category = $cat, CategorySource = 'Auto' WHERE Id = $id;";
                 upd.Parameters.AddWithValue("$cat", inferred);
                 upd.Parameters.AddWithValue("$id", id);
                 upd.ExecuteNonQuery();

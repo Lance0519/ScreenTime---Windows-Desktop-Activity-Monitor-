@@ -19,13 +19,14 @@ public sealed class ExportService
     {
         var items = _analytics.GetApplicationUsageRange(startDate, endDate);
         var sb = new StringBuilder();
-        sb.AppendLine("Application,Executable,TotalSeconds,FormattedDuration,Sessions,ActiveDays,PercentOfActive,FirstUsedLocal,LastUsedLocal");
+        sb.AppendLine("Application,Executable,Category,TotalSeconds,FormattedDuration,Sessions,ActiveDays,PercentOfActive,FirstUsedLocal,LastUsedLocal");
 
         foreach (var item in items)
         {
             sb.AppendLine(string.Join(",",
                 CsvEscape(item.DisplayName),
                 CsvEscape(item.ExecutableName),
+                CsvEscape(item.Category),
                 Math.Round(item.TotalDuration.TotalSeconds, 1).ToString(CultureInfo.InvariantCulture),
                 CsvEscape(AnalyticsService.FormatDuration(item.TotalDuration)),
                 item.SessionCount.ToString(CultureInfo.InvariantCulture),
@@ -42,7 +43,7 @@ public sealed class ExportService
     {
         var records = _repository.GetActivityRecords(startDate, endDate);
         var sb = new StringBuilder();
-        sb.AppendLine("LocalDate,Kind,Application,Executable,StartUtc,EndUtc,DurationSeconds,SessionGroupId");
+        sb.AppendLine("LocalDate,Kind,Application,Executable,Category,StartUtc,EndUtc,DurationSeconds,SessionGroupId");
 
         foreach (var r in records)
         {
@@ -51,6 +52,7 @@ public sealed class ExportService
                 r.Kind.ToString(),
                 CsvEscape(r.DisplayName ?? ""),
                 CsvEscape(r.ExecutableName ?? ""),
+                CsvEscape(r.Category ?? ""),
                 CsvEscape(ScreenTimeRepository.ToIso(r.StartUtc)),
                 CsvEscape(ScreenTimeRepository.ToIso(r.EndUtc)),
                 Math.Round(r.DurationSeconds, 2).ToString(CultureInfo.InvariantCulture),

@@ -33,12 +33,15 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ActivityTrackingEngine _engine;
     private readonly WindowsStartupService _startupService;
     private readonly Action _onSettingsApplied;
+    private readonly ApplicationCategoryApiService? _categoryApiService;
     private readonly Action<string>? _notifyToast;
 
     [ObservableProperty] private int _idleThresholdMinutes = 5;
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _minimizeToTray = true;
     [ObservableProperty] private bool _enableNotifications = true;
+    [ObservableProperty] private bool _enableOnlineCategoryLookup = true;
+    [ObservableProperty] private bool _isAutoCategorizing;
     [ObservableProperty] private string _selectedThemeKey = "Dark";
     [ObservableProperty] private string _newExcludedExe = string.Empty;
     [ObservableProperty] private string _databasePath = string.Empty;
@@ -53,12 +56,14 @@ public partial class SettingsViewModel : ObservableObject
         ActivityTrackingEngine engine,
         WindowsStartupService startupService,
         Action onSettingsApplied,
+        ApplicationCategoryApiService? categoryApiService = null,
         Action<string>? notifyToast = null)
     {
         _repository = repository;
         _engine = engine;
         _startupService = startupService;
         _onSettingsApplied = onSettingsApplied;
+        _categoryApiService = categoryApiService;
         _notifyToast = notifyToast;
         DatabasePath = _repository.DatabasePath;
 
@@ -79,6 +84,7 @@ public partial class SettingsViewModel : ObservableObject
         StartWithWindows = _startupService.IsEnabled();
         MinimizeToTray = s.MinimizeToTray;
         EnableNotifications = s.EnableNotifications;
+        EnableOnlineCategoryLookup = s.EnableOnlineCategoryLookup;
         SyncSelectedTheme(s.Theme);
 
         CustomExclusions.Clear();
@@ -154,7 +160,8 @@ public partial class SettingsViewModel : ObservableObject
             BreakReminderEnabled = existing.BreakReminderEnabled,
             BreakReminderIntervalMinutes = existing.BreakReminderIntervalMinutes,
             BreakResetIdleMinutes = existing.BreakResetIdleMinutes,
-            BreakReminderMessage = existing.BreakReminderMessage
+            BreakReminderMessage = existing.BreakReminderMessage,
+            EnableOnlineCategoryLookup = EnableOnlineCategoryLookup
         };
 
         _repository.SaveSettings(updated);
@@ -165,6 +172,37 @@ public partial class SettingsViewModel : ObservableObject
         StatusMessage = $"Settings saved at {DateTime.Now:HH:mm:ss}.";
         _notifyToast?.Invoke("Settings saved");
         _onSettingsApplied();
+    }
+
+    [RelayCommand]
+    private async Task RecategorizeNowAsync()
+    {
+        if (_categoryApiService is null || IsAutoCategorizing) return;
+
+        IsAutoCategorizing = true;
+        StatusMessage = "Re-categorizing uncategorized apps via local rules and online APIs...";
+        try
+        {
+            var summary = await _categoryApiService.CategorizeUncategorizedApplicationsAsync(forceRefresh: true);
+            _engine.InvalidateApplicationCache();
+            StatusMessage = summary.TotalUpdatedCount > 0
+                ? $"Categorized {summary.TotalUpdatedCount} app(s) ({summary.LocalUpdatedCount} local, {summary.ApiUpdatedCount} via API)."
+                : summary.NetworkErrorCount > 0
+                    ? "Online category lookup unavailable — check your internet connection."
+                    : "All uncategorized applications checked — no new matches found.";
+            _notifyToast?.Invoke(StatusMessage);
+            _onSettingsApplied();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("SettingsViewModel.RecategorizeNowAsync", ex);
+            StatusMessage = "Online category lookup failed — check your internet connection.";
+            _notifyToast?.Invoke("Online category lookup failed");
+        }
+        finally
+        {
+            IsAutoCategorizing = false;
+        }
     }
 
     [RelayCommand]

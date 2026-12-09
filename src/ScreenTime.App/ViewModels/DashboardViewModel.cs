@@ -28,6 +28,7 @@ public partial class DashboardViewModel : ObservableObject
     private readonly AnalyticsService _analytics;
     private readonly GoalService _goalService;
     private readonly Action<long>? _onSelectApp;
+    private readonly Action<string>? _onSelectCategory;
     private readonly Action? _onOpenGoals;
 
     private string _lastChartTheme = string.Empty;
@@ -102,12 +103,14 @@ public partial class DashboardViewModel : ObservableObject
         AnalyticsService analytics,
         GoalService goalService,
         Action<long>? onSelectApp = null,
+        Action<string>? onSelectCategory = null,
         Action? onOpenGoals = null)
     {
         _repository = repository;
         _analytics = analytics;
         _goalService = goalService;
         _onSelectApp = onSelectApp;
+        _onSelectCategory = onSelectCategory;
         _onOpenGoals = onOpenGoals;
     }
 
@@ -145,6 +148,15 @@ public partial class DashboardViewModel : ObservableObject
         if (param is long appId)
         {
             _onSelectApp?.Invoke(appId);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenCategory(object? param)
+    {
+        if (param is string category && !string.IsNullOrWhiteSpace(category))
+        {
+            _onSelectCategory?.Invoke(category);
         }
     }
 

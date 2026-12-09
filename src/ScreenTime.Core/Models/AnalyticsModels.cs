@@ -42,6 +42,7 @@ public sealed class ApplicationUsageSummary
     public string DisplayName { get; set; } = string.Empty;
     public string? ExecutablePath { get; set; }
     public string Category { get; set; } = "Other";
+    public string CategorySource { get; set; } = "Auto";
     public TimeSpan TotalDuration { get; set; }
     public int SessionCount { get; set; }
     public DateTime? FirstUsedLocal { get; set; }

@@ -285,6 +285,7 @@ public sealed class AnalyticsService
                 DisplayName = first.DisplayName ?? first.ExecutableName ?? "Unknown",
                 ExecutablePath = first.ExecutablePath,
                 Category = AppCategories.Normalize(first.Category),
+                CategorySource = CategorySources.Normalize(first.CategorySource),
                 TotalDuration = TimeSpan.FromSeconds(durSeconds),
                 SessionCount = distinctSessions,
                 FirstUsedLocal = ToLocal(g.Min(r => r.StartUtc)),

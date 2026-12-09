@@ -54,6 +54,7 @@ public sealed class ActivityTrackingEngine : IDisposable
     public event EventHandler<TrackingStatusSnapshot>? StatusChanged;
     public event EventHandler? DataUpdated;
     public event EventHandler<BreakReminderEventArgs>? BreakReminderTriggered;
+    public event EventHandler<ApplicationInfo>? ApplicationUpserted;
 
     public ActivityTrackingEngine(
         ScreenTimeRepository repository,
@@ -296,6 +297,7 @@ public sealed class ActivityTrackingEngine : IDisposable
         bool dataChanged = false;
         bool stateOrAppChanged = false;
         BreakReminderEventArgs? breakReminder = null;
+        ApplicationInfo? upsertedApp = null;
 
         lock (_sync)
         {
@@ -334,7 +336,7 @@ public sealed class ActivityTrackingEngine : IDisposable
             }
             else
             {
-                dataChanged |= HandleActiveTickInternal(now, idleDuration);
+                dataChanged |= HandleActiveTickInternal(now, idleDuration, out upsertedApp);
                 breakReminder = EvaluateBreakReminderInternal(now);
             }
 
@@ -352,6 +354,10 @@ public sealed class ActivityTrackingEngine : IDisposable
         if (breakReminder is not null)
         {
             BreakReminderTriggered?.Invoke(this, breakReminder);
+        }
+        if (upsertedApp is not null)
+        {
+            ApplicationUpserted?.Invoke(this, upsertedApp);
         }
     }
 
@@ -509,9 +515,10 @@ public sealed class ActivityTrackingEngine : IDisposable
         return true;
     }
 
-    private bool HandleActiveTickInternal(DateTime nowUtc, TimeSpan idleDuration)
+    private bool HandleActiveTickInternal(DateTime nowUtc, TimeSpan idleDuration, out ApplicationInfo? upsertedApp)
     {
         bool changed = false;
+        upsertedApp = null;
 
         // Resuming from Idle -> Active.
         if (_state == TrackingState.Idle)
@@ -586,7 +593,11 @@ public sealed class ActivityTrackingEngine : IDisposable
             changed = true;
         }
 
-        var app = ResolveOrUpsertCachedApp(canonicalExe, displayName, fg.ExecutablePath, nowUtc);
+        var app = ResolveOrUpsertCachedApp(canonicalExe, displayName, fg.ExecutablePath, nowUtc, out var wasDbUpserted);
+        if (wasDbUpserted)
+        {
+            upsertedApp = app;
+        }
         if (app.IsExcluded)
         {
             return changed;
@@ -611,17 +622,24 @@ public sealed class ActivityTrackingEngine : IDisposable
         return true;
     }
 
-    private ApplicationInfo ResolveOrUpsertCachedApp(string canonicalExe, string displayName, string? executablePath, DateTime nowUtc)
+    private ApplicationInfo ResolveOrUpsertCachedApp(
+        string canonicalExe,
+        string displayName,
+        string? executablePath,
+        DateTime nowUtc,
+        out bool wasDbUpserted)
     {
         if (_appCache.TryGetValue(canonicalExe, out var entry) &&
             (nowUtc - entry.LastDbSyncUtc).TotalSeconds < 60 &&
             (string.IsNullOrWhiteSpace(executablePath) || !string.IsNullOrWhiteSpace(entry.App.ExecutablePath)))
         {
+            wasDbUpserted = false;
             return entry.App;
         }
 
         var app = _repository.UpsertApplication(canonicalExe, displayName, executablePath, nowUtc);
         _appCache[canonicalExe] = (app, nowUtc);
+        wasDbUpserted = true;
         return app;
     }
 

@@ -39,6 +39,7 @@ public sealed class ApplicationInfo
     public DateTime LastSeenUtc { get; set; }
     public bool IsExcluded { get; set; }
     public string Category { get; set; } = "Other";
+    public string CategorySource { get; set; } = "Auto";
 }
 
 public sealed class ActivityRecord
@@ -50,6 +51,7 @@ public sealed class ActivityRecord
     public string? DisplayName { get; set; }
     public string? ExecutablePath { get; set; }
     public string? Category { get; set; }
+    public string? CategorySource { get; set; }
     public DateTime StartUtc { get; set; }
     public DateTime EndUtc { get; set; }
     public double DurationSeconds { get; set; }
@@ -101,4 +103,15 @@ public sealed class AppSettings
     public int BreakReminderIntervalMinutes { get; set; } = 45;
     public int BreakResetIdleMinutes { get; set; } = 2;
     public string BreakReminderMessage { get; set; } = "Time to rest your eyes, stretch, and hydrate.";
+    public bool EnableOnlineCategoryLookup { get; set; } = true;
+}
+
+public sealed class CategoryLookupCacheEntry
+{
+    public string ExecutableName { get; set; } = string.Empty;
+    public string QueryTerm { get; set; } = string.Empty;
+    public string? ResolvedCategory { get; set; }
+    public string? Provider { get; set; }
+    public string? Description { get; set; }
+    public DateTime CheckedUtc { get; set; }
 }

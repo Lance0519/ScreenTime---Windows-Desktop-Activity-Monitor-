@@ -56,7 +56,13 @@
                     </StackPanel>
 
                     <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}"
-                            Command="{Binding RefreshCommand}" VerticalAlignment="Bottom" Margin="0,0,0,4" Height="36" />
+                            Command="{Binding RefreshCommand}" VerticalAlignment="Bottom" Margin="0,0,8,4" Height="36" />
+
+                    <Button Content="Auto-Detect Categories" Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding AutoCategorizeAllCommand}"
+                            IsEnabled="{Binding IsCategorizing, Converter={StaticResource InvBoolConverter}}"
+                            ToolTip="Re-run local rules and query online APIs (Wikidata, App Store &amp; Steam) for uncategorized apps"
+                            VerticalAlignment="Bottom" Margin="0,0,0,4" Height="36" />
                 </WrapPanel>
             </Border>
 
@@ -113,11 +119,11 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="CATEGORY" Width="118">
+                                <DataGridTemplateColumn Header="CATEGORY" Width="136">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Background="{Binding CategoryColorHex, Converter={StaticResource HexToBrush}}"
-                                                    CornerRadius="6" Padding="7,2.5" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    CornerRadius="6" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Category}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" />
                                             </Border>
                                         </DataTemplate>
@@ -153,15 +159,33 @@
                             </StackPanel>
                         </DockPanel>
 
-                        <DockPanel Margin="0,0,0,12" Visibility="{Binding HasSelectedApp, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Category" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <ComboBox ItemsSource="{Binding EditableCategories}"
-                                      SelectedItem="{Binding DetailCategory}"
-                                      Width="165"
-                                      HorizontalAlignment="Left"
-                                      Style="{StaticResource ModernComboBoxStyle}" />
-                        </DockPanel>
+                        <StackPanel Margin="0,0,0,12" Visibility="{Binding HasSelectedApp, Converter={StaticResource BoolToVis}}">
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Category" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                                <ComboBox ItemsSource="{Binding EditableCategories}"
+                                          SelectedItem="{Binding DetailCategory, Mode=TwoWay}"
+                                          Width="160"
+                                          Margin="0,0,8,4"
+                                          Style="{StaticResource ModernComboBoxStyle}" />
+                                <Button Content="Detect via API" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding DetectSelectedAppCategoryCommand}"
+                                        IsEnabled="{Binding IsCategorizing, Converter={StaticResource InvBoolConverter}}"
+                                        ToolTip="Look up this application online using Wikidata, App Store, and Steam APIs"
+                                        Padding="10,5" Height="36" Margin="0,0,8,4" />
+                                <Border Background="{DynamicResource BgInputBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="7,3"
+                                        VerticalAlignment="Center" Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding DetailCategorySource}" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                </Border>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding DetailCategoryStatus}" FontSize="11.5"
+                                       Foreground="{DynamicResource AccentPrimaryBrush}"
+                                       Visibility="{Binding DetailCategoryStatus, Converter={StaticResource NonEmptyStrToVis}}"
+                                       Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
 
                         <UniformGrid Columns="2" Margin="0,0,0,12">
                             <Border Background="{DynamicResource BgInputBrush}" CornerRadius="10" Padding="12,10" Margin="0,0,6,6">

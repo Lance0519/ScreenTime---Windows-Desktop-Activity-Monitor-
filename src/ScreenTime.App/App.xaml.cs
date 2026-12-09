@@ -24,6 +24,7 @@ public partial class App : Application
     private GoalService? _goalService;
     private ExportService? _exportService;
     private WindowsStartupService? _startupService;
+    private ApplicationCategoryApiService? _categoryApiService;
     private ActivityTrackingEngine? _engine;
     private WindowsForegroundEventHook? _foregroundHook;
     private TrayIconService? _trayService;
@@ -86,12 +87,15 @@ public partial class App : Application
         _goalService = new GoalService(_repository, _analytics);
         _exportService = new ExportService(_repository, _analytics);
         _startupService = new WindowsStartupService();
+        _categoryApiService = new ApplicationCategoryApiService(_repository, onError: AppLogger.Error);
 
         _engine = new ActivityTrackingEngine(_repository, onError: AppLogger.Error);
         _trayService = new TrayIconService();
 
         _engine.StatusChanged += OnEngineStatusChangedForTray;
         _engine.BreakReminderTriggered += OnBreakReminderTriggered;
+        _engine.ApplicationUpserted += OnApplicationUpserted;
+        _categoryApiService.CategoryResolved += OnCategoryResolved;
         _goalService.GoalAlertTriggered += OnGoalAlertTriggered;
 
         // Event-driven foreground window hook on the WPF UI message pump for instant app-switch capture.
@@ -113,6 +117,22 @@ public partial class App : Application
             string.Equals(a, "/minimized", StringComparison.OrdinalIgnoreCase));
 
         _engine.Start(startMinimized ? "WindowsStartup" : "AppStart");
+
+        // Non-blocking background pass to auto-categorize any previously uncategorized apps via local rules + API.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (_categoryApiService is not null)
+                {
+                    await _categoryApiService.CategorizeUncategorizedApplicationsAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("StartupCategoryBackfill", ex);
+            }
+        });
 
         if (startMinimized)
         {
@@ -168,6 +188,7 @@ public partial class App : Application
                 _goalService,
                 _exportService,
                 _startupService,
+                _categoryApiService,
                 _lastTabIndex);
 
             _mainWindow = new MainWindow(_mainViewModel, _repository);
@@ -306,6 +327,18 @@ public partial class App : Application
         Dispatcher.BeginInvoke(() => _trayService?.ShowNotification(e.Title, e.Message, isWarning: false));
     }
 
+    private void OnApplicationUpserted(object? sender, ApplicationInfo app)
+    {
+        if (_isExiting) return;
+        _categoryApiService?.QueueBackgroundLookupIfNeeded(app);
+    }
+
+    private void OnCategoryResolved(object? sender, CategoryResolvedEventArgs e)
+    {
+        if (_isExiting) return;
+        _engine?.InvalidateApplicationCache();
+    }
+
     public void ExitApplication()
     {
         _isExiting = true;
@@ -334,7 +367,15 @@ public partial class App : Application
         if (_engine is not null)
         {
             _engine.StatusChanged -= OnEngineStatusChangedForTray;
+            _engine.BreakReminderTriggered -= OnBreakReminderTriggered;
+            _engine.ApplicationUpserted -= OnApplicationUpserted;
             _engine.Dispose();
+        }
+
+        if (_categoryApiService is not null)
+        {
+            _categoryApiService.CategoryResolved -= OnCategoryResolved;
+            _categoryApiService.Dispose();
         }
 
         if (_goalService is not null)

@@ -348,12 +348,12 @@
                     Visibility="{Binding HasCategories, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
-                        <TextBlock DockPanel.Dock="Right" Text="Edit categories in App History" FontSize="12"
-                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right" Text="Click a category to filter App History" FontSize="12"
+                                   Foreground="{DynamicResource AccentPrimaryBrush}" VerticalAlignment="Center" />
                         <StackPanel>
                             <TextBlock Text="Time by Category" FontSize="15" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="Automatic app grouping for the selected day" FontSize="12"
+                            <TextBlock Text="Automatic local + online API app grouping for the selected day" FontSize="12"
                                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
@@ -366,7 +366,10 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource BgInputBrush}" CornerRadius="10" Padding="12,10" Margin="4">
+                                <Button Style="{StaticResource ClickableRowButtonStyle}"
+                                        Padding="12,10" Margin="4"
+                                        Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Category}">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding PercentageDisplay}" FontSize="11.5" FontWeight="SemiBold"
@@ -389,7 +392,7 @@
                                                      Style="{StaticResource ModernProgressBarStyle}"
                                                      Foreground="{Binding ColorHex, Converter={StaticResource HexToBrush}}" />
                                     </StackPanel>
-                                </Border>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

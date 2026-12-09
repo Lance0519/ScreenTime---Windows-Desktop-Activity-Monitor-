@@ -36,7 +36,7 @@ public sealed class ScreenTimeRepository
             {
                 check.Transaction = tx;
                 check.CommandText = """
-                    SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category
+                    SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource
                     FROM Applications
                     WHERE ExecutableName = $exe;
                     """;
@@ -57,6 +57,19 @@ public sealed class ScreenTimeRepository
                     var updatedFirst = seenUtc < existing.FirstSeenUtc ? seenUtc : existing.FirstSeenUtc;
                     var updatedLast = seenUtc > existing.LastSeenUtc ? seenUtc : existing.LastSeenUtc;
 
+                    var updatedCategory = existing.Category;
+                    var updatedSource = existing.CategorySource;
+                    if (!string.Equals(existing.CategorySource, CategorySources.Manual, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(existing.Category, AppCategories.Other, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var reInferred = ApplicationCategoryResolver.InferCategory(normalizedExe, updatedDisplay, updatedPath);
+                        if (!string.Equals(reInferred, AppCategories.Other, StringComparison.OrdinalIgnoreCase))
+                        {
+                            updatedCategory = reInferred;
+                            updatedSource = CategorySources.Auto;
+                        }
+                    }
+
                     using var update = conn.CreateCommand();
                     update.Transaction = tx;
                     update.CommandText = """
@@ -64,13 +77,17 @@ public sealed class ScreenTimeRepository
                         SET DisplayName = $display,
                             ExecutablePath = $path,
                             FirstSeenUtc = $first,
-                            LastSeenUtc = $last
+                            LastSeenUtc = $last,
+                            Category = $cat,
+                            CategorySource = $src
                         WHERE Id = $id;
                         """;
                     update.Parameters.AddWithValue("$display", updatedDisplay);
                     update.Parameters.AddWithValue("$path", (object?)updatedPath ?? DBNull.Value);
                     update.Parameters.AddWithValue("$first", ToIso(updatedFirst));
                     update.Parameters.AddWithValue("$last", ToIso(updatedLast));
+                    update.Parameters.AddWithValue("$cat", updatedCategory);
+                    update.Parameters.AddWithValue("$src", updatedSource);
                     update.Parameters.AddWithValue("$id", existing.Id);
                     update.ExecuteNonQuery();
 
@@ -79,16 +96,18 @@ public sealed class ScreenTimeRepository
                     existing.ExecutablePath = updatedPath;
                     existing.FirstSeenUtc = updatedFirst;
                     existing.LastSeenUtc = updatedLast;
+                    existing.Category = updatedCategory;
+                    existing.CategorySource = updatedSource;
                     return existing;
                 }
             }
 
-            var inferredCategory = ApplicationCategoryResolver.InferCategory(normalizedExe, cleanDisplay);
+            var inferredCategory = ApplicationCategoryResolver.InferCategory(normalizedExe, cleanDisplay, executablePath);
             using var insert = conn.CreateCommand();
             insert.Transaction = tx;
             insert.CommandText = """
-                INSERT INTO Applications (ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category)
-                VALUES ($exe, $display, $path, $first, $last, 0, $cat);
+                INSERT INTO Applications (ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource)
+                VALUES ($exe, $display, $path, $first, $last, 0, $cat, $src);
                 SELECT last_insert_rowid();
                 """;
             insert.Parameters.AddWithValue("$exe", normalizedExe);
@@ -97,6 +116,7 @@ public sealed class ScreenTimeRepository
             insert.Parameters.AddWithValue("$first", seenIso);
             insert.Parameters.AddWithValue("$last", seenIso);
             insert.Parameters.AddWithValue("$cat", inferredCategory);
+            insert.Parameters.AddWithValue("$src", CategorySources.Auto);
 
             var id = (long)(insert.ExecuteScalar() ?? 0L);
             tx.Commit();
@@ -110,7 +130,8 @@ public sealed class ScreenTimeRepository
                 FirstSeenUtc = seenUtc,
                 LastSeenUtc = seenUtc,
                 IsExcluded = false,
-                Category = inferredCategory
+                Category = inferredCategory,
+                CategorySource = CategorySources.Auto
             };
         }
     }
@@ -120,8 +141,8 @@ public sealed class ScreenTimeRepository
         using var conn = _database.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = includeExcluded
-            ? "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category FROM Applications ORDER BY DisplayName COLLATE NOCASE;"
-            : "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category FROM Applications WHERE IsExcluded = 0 ORDER BY DisplayName COLLATE NOCASE;";
+            ? "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource FROM Applications ORDER BY DisplayName COLLATE NOCASE;"
+            : "SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource FROM Applications WHERE IsExcluded = 0 ORDER BY DisplayName COLLATE NOCASE;";
 
         var list = new List<ApplicationInfo>();
         using var reader = cmd.ExecuteReader();
@@ -130,6 +151,21 @@ public sealed class ScreenTimeRepository
             list.Add(ReadApplication(reader));
         }
         return list;
+    }
+
+    public ApplicationInfo? GetApplicationById(long applicationId)
+    {
+        using var conn = _database.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource
+            FROM Applications
+            WHERE Id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", applicationId);
+
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadApplication(reader) : null;
     }
 
     public void SetApplicationExcluded(long applicationId, bool excluded)
@@ -145,16 +181,205 @@ public sealed class ScreenTimeRepository
         }
     }
 
-    public void SetApplicationCategory(long applicationId, string category)
+    public void SetApplicationCategory(long applicationId, string category, string source = CategorySources.Manual)
     {
         var normalized = AppCategories.Normalize(category);
+        var normalizedSource = CategorySources.Normalize(source);
         lock (_writeLock)
         {
             using var conn = _database.CreateConnection();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "UPDATE Applications SET Category = $cat WHERE Id = $id;";
+            cmd.CommandText = "UPDATE Applications SET Category = $cat, CategorySource = $src WHERE Id = $id;";
             cmd.Parameters.AddWithValue("$cat", normalized);
+            cmd.Parameters.AddWithValue("$src", normalizedSource);
             cmd.Parameters.AddWithValue("$id", applicationId);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public string ResetApplicationCategoryToAuto(long applicationId)
+    {
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var tx = conn.BeginTransaction();
+
+            string exe;
+            string display;
+            string? path;
+            using (var sel = conn.CreateCommand())
+            {
+                sel.Transaction = tx;
+                sel.CommandText = "SELECT ExecutableName, DisplayName, ExecutablePath FROM Applications WHERE Id = $id;";
+                sel.Parameters.AddWithValue("$id", applicationId);
+                using var r = sel.ExecuteReader();
+                if (!r.Read())
+                {
+                    return AppCategories.Other;
+                }
+                exe = r.GetString(0);
+                display = r.GetString(1);
+                path = r.IsDBNull(2) ? null : r.GetString(2);
+            }
+
+            var inferred = ApplicationCategoryResolver.InferCategory(exe, display, path);
+            using (var upd = conn.CreateCommand())
+            {
+                upd.Transaction = tx;
+                upd.CommandText = "UPDATE Applications SET Category = $cat, CategorySource = 'Auto' WHERE Id = $id;";
+                upd.Parameters.AddWithValue("$cat", inferred);
+                upd.Parameters.AddWithValue("$id", applicationId);
+                upd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+            return inferred;
+        }
+    }
+
+    public int ReapplyLocalCategories()
+    {
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var tx = conn.BeginTransaction();
+
+            var candidates = new List<(long Id, string Exe, string Display, string? Path)>();
+            using (var sel = conn.CreateCommand())
+            {
+                sel.Transaction = tx;
+                sel.CommandText = """
+                    SELECT Id, ExecutableName, DisplayName, ExecutablePath
+                    FROM Applications
+                    WHERE IsExcluded = 0
+                      AND COALESCE(CategorySource, 'Auto') != 'Manual'
+                      AND (Category IS NULL OR Category = '' OR Category = 'Other');
+                    """;
+                using var r = sel.ExecuteReader();
+                while (r.Read())
+                {
+                    candidates.Add((
+                        r.GetInt64(0),
+                        r.GetString(1),
+                        r.GetString(2),
+                        r.IsDBNull(3) ? null : r.GetString(3)));
+                }
+            }
+
+            int updated = 0;
+            foreach (var (id, exe, display, path) in candidates)
+            {
+                var inferred = ApplicationCategoryResolver.InferCategory(exe, display, path);
+                if (!string.Equals(inferred, AppCategories.Other, StringComparison.OrdinalIgnoreCase))
+                {
+                    using var upd = conn.CreateCommand();
+                    upd.Transaction = tx;
+                    upd.CommandText = "UPDATE Applications SET Category = $cat, CategorySource = 'Auto' WHERE Id = $id;";
+                    upd.Parameters.AddWithValue("$cat", inferred);
+                    upd.Parameters.AddWithValue("$id", id);
+                    upd.ExecuteNonQuery();
+                    updated++;
+                }
+            }
+
+            tx.Commit();
+            return updated;
+        }
+    }
+
+    public List<ApplicationInfo> GetUncategorizedApplications()
+    {
+        using var conn = _database.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id, ExecutableName, DisplayName, ExecutablePath, FirstSeenUtc, LastSeenUtc, IsExcluded, Category, CategorySource
+            FROM Applications
+            WHERE IsExcluded = 0
+              AND COALESCE(CategorySource, 'Auto') != 'Manual'
+              AND (Category IS NULL OR Category = '' OR Category = 'Other')
+            ORDER BY LastSeenUtc DESC;
+            """;
+
+        var list = new List<ApplicationInfo>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(ReadApplication(reader));
+        }
+        return list;
+    }
+
+    public CategoryLookupCacheEntry? GetCategoryLookupCache(string executableName)
+    {
+        var norm = NormalizeExecutable(executableName);
+        using var conn = _database.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT ExecutableName, QueryTerm, ResolvedCategory, Provider, Description, CheckedUtc
+            FROM CategoryLookupCache
+            WHERE ExecutableName = $exe;
+            """;
+        cmd.Parameters.AddWithValue("$exe", norm);
+
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read())
+        {
+            return null;
+        }
+
+        return new CategoryLookupCacheEntry
+        {
+            ExecutableName = reader.GetString(0),
+            QueryTerm = reader.GetString(1),
+            ResolvedCategory = reader.IsDBNull(2) ? null : reader.GetString(2),
+            Provider = reader.IsDBNull(3) ? null : reader.GetString(3),
+            Description = reader.IsDBNull(4) ? null : reader.GetString(4),
+            CheckedUtc = FromIso(reader.GetString(5))
+        };
+    }
+
+    public void SaveCategoryLookupCache(CategoryLookupCacheEntry entry)
+    {
+        var norm = NormalizeExecutable(entry.ExecutableName);
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO CategoryLookupCache (ExecutableName, QueryTerm, ResolvedCategory, Provider, Description, CheckedUtc)
+                VALUES ($exe, $term, $cat, $prov, $desc, $checked)
+                ON CONFLICT(ExecutableName) DO UPDATE SET
+                    QueryTerm = excluded.QueryTerm,
+                    ResolvedCategory = excluded.ResolvedCategory,
+                    Provider = excluded.Provider,
+                    Description = excluded.Description,
+                    CheckedUtc = excluded.CheckedUtc;
+                """;
+            cmd.Parameters.AddWithValue("$exe", norm);
+            cmd.Parameters.AddWithValue("$term", entry.QueryTerm);
+            cmd.Parameters.AddWithValue("$cat", (object?)entry.ResolvedCategory ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$prov", (object?)entry.Provider ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$desc", (object?)entry.Description ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$checked", ToIso(entry.CheckedUtc));
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public void ClearCategoryLookupCache(string? executableName = null)
+    {
+        lock (_writeLock)
+        {
+            using var conn = _database.CreateConnection();
+            using var cmd = conn.CreateCommand();
+            if (string.IsNullOrWhiteSpace(executableName))
+            {
+                cmd.CommandText = "DELETE FROM CategoryLookupCache;";
+            }
+            else
+            {
+                cmd.CommandText = "DELETE FROM CategoryLookupCache WHERE ExecutableName = $exe;";
+                cmd.Parameters.AddWithValue("$exe", NormalizeExecutable(executableName));
+            }
             cmd.ExecuteNonQuery();
         }
     }
@@ -449,7 +674,7 @@ public sealed class ScreenTimeRepository
         var sql = """
             SELECT r.Id, r.Kind, r.ApplicationId, a.ExecutableName, a.DisplayName, a.ExecutablePath,
                    r.StartUtc, r.EndUtc, r.DurationSeconds, r.LocalDate, r.SessionGroupId, r.IsContinuation,
-                   COALESCE(a.Category, 'Other')
+                   COALESCE(a.Category, 'Other'), COALESCE(a.CategorySource, 'Auto')
             FROM ActivityRecords r
             LEFT JOIN Applications a ON r.ApplicationId = a.Id
             WHERE r.LocalDate >= $start AND r.LocalDate <= $end
@@ -488,7 +713,8 @@ public sealed class ScreenTimeRepository
                 LocalDate = reader.GetString(9),
                 SessionGroupId = reader.GetString(10),
                 IsContinuation = reader.GetInt32(11) == 1,
-                Category = reader.IsDBNull(12) ? AppCategories.Other : reader.GetString(12)
+                Category = reader.IsDBNull(12) ? AppCategories.Other : reader.GetString(12),
+                CategorySource = reader.IsDBNull(13) ? CategorySources.Auto : CategorySources.Normalize(reader.GetString(13))
             });
         }
 
@@ -860,6 +1086,8 @@ public sealed class ScreenTimeRepository
             settings.BreakResetIdleMinutes = Math.Clamp(brReset, 1, 30);
         if (map.TryGetValue(nameof(AppSettings.BreakReminderMessage), out var brMsg) && !string.IsNullOrWhiteSpace(brMsg))
             settings.BreakReminderMessage = brMsg.Trim();
+        if (map.TryGetValue(nameof(AppSettings.EnableOnlineCategoryLookup), out var apiCatStr) && bool.TryParse(apiCatStr, out var apiCat))
+            settings.EnableOnlineCategoryLookup = apiCat;
         if (map.TryGetValue(nameof(AppSettings.CustomExcludedExecutables), out var exclJson))
         {
             try
@@ -906,6 +1134,7 @@ public sealed class ScreenTimeRepository
             [nameof(AppSettings.BreakReminderMessage)] = string.IsNullOrWhiteSpace(settings.BreakReminderMessage)
                 ? "Time to rest your eyes, stretch, and hydrate."
                 : settings.BreakReminderMessage.Trim(),
+            [nameof(AppSettings.EnableOnlineCategoryLookup)] = settings.EnableOnlineCategoryLookup.ToString(),
             [nameof(AppSettings.CustomExcludedExecutables)] = JsonSerializer.Serialize(
                 settings.CustomExcludedExecutables
                     .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -971,6 +1200,7 @@ public sealed class ScreenTimeRepository
         BreakReminderIntervalMinutes = source.BreakReminderIntervalMinutes,
         BreakResetIdleMinutes = source.BreakResetIdleMinutes,
         BreakReminderMessage = source.BreakReminderMessage,
+        EnableOnlineCategoryLookup = source.EnableOnlineCategoryLookup,
         CustomExcludedExecutables = new List<string>(source.CustomExcludedExecutables)
     };
 
@@ -988,6 +1218,7 @@ public sealed class ScreenTimeRepository
                     DELETE FROM SystemSessions;
                     DELETE FROM Goals WHERE GoalType = 1;
                     DELETE FROM Applications;
+                    DELETE FROM CategoryLookupCache;
                     DELETE FROM Settings WHERE Key = 'GoalAlertState';
                     """;
                 cmd.ExecuteNonQuery();
@@ -1104,7 +1335,10 @@ public sealed class ScreenTimeRepository
         FirstSeenUtc = FromIso(reader.GetString(4)),
         LastSeenUtc = FromIso(reader.GetString(5)),
         IsExcluded = reader.GetInt32(6) == 1,
-        Category = reader.IsDBNull(7) ? AppCategories.Other : AppCategories.Normalize(reader.GetString(7))
+        Category = reader.IsDBNull(7) ? AppCategories.Other : AppCategories.Normalize(reader.GetString(7)),
+        CategorySource = reader.FieldCount > 8 && !reader.IsDBNull(8)
+            ? CategorySources.Normalize(reader.GetString(8))
+            : CategorySources.Auto
     };
 
     public static string ToIso(DateTime utc) =>

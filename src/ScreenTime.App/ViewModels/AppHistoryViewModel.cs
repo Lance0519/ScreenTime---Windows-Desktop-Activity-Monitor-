@@ -7,6 +7,7 @@ using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using ScreenTime.App.Services;
 using ScreenTime.Core.Data;
+using ScreenTime.Core.Models;
 using ScreenTime.Core.Services;
 using ScreenTime.Core.Tracking;
 using SkiaSharp;
@@ -17,10 +18,13 @@ public partial class AppHistoryViewModel : ObservableObject
 {
     private readonly ScreenTimeRepository _repository;
     private readonly AnalyticsService _analytics;
+    private readonly ApplicationCategoryApiService? _categoryApiService;
     private readonly Action<long>? _onSetLimitForApp;
     private readonly Action? _onAppExcluded;
+    private readonly Action? _onCategoryChanged;
     private readonly Action<string>? _notifyToast;
     private bool _suppressCategorySave;
+    private bool _isSyncingList;
 
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private string _selectedCategoryFilter = "All Categories";
@@ -29,12 +33,15 @@ public partial class AppHistoryViewModel : ObservableObject
     [ObservableProperty] private DateTime _startDate = DateTime.Today.AddDays(-6);
     [ObservableProperty] private DateTime _endDate = DateTime.Today;
     [ObservableProperty] private bool _hasApplications;
+    [ObservableProperty] private bool _isCategorizing;
 
     [ObservableProperty] private AppUsageRowVm? _selectedApp;
     [ObservableProperty] private bool _hasSelectedApp;
     [ObservableProperty] private string _detailAppName = "Select an application";
     [ObservableProperty] private string _detailExecutable = string.Empty;
     [ObservableProperty] private string _detailCategory = AppCategories.Other;
+    [ObservableProperty] private string _detailCategorySource = CategorySources.Auto;
+    [ObservableProperty] private string _detailCategoryStatus = string.Empty;
     [ObservableProperty] private string _detailTotalDuration = "0m";
     [ObservableProperty] private string _detailDailyAverage = "0m";
     [ObservableProperty] private string _detailSessions = "0";
@@ -65,31 +72,53 @@ public partial class AppHistoryViewModel : ObservableObject
     public AppHistoryViewModel(
         ScreenTimeRepository repository,
         AnalyticsService analytics,
+        ApplicationCategoryApiService? categoryApiService = null,
         Action<long>? onSetLimitForApp = null,
         Action? onAppExcluded = null,
+        Action? onCategoryChanged = null,
         Action<string>? notifyToast = null)
     {
         _repository = repository;
         _analytics = analytics;
+        _categoryApiService = categoryApiService;
         _onSetLimitForApp = onSetLimitForApp;
         _onAppExcluded = onAppExcluded;
+        _onCategoryChanged = onCategoryChanged;
         _notifyToast = notifyToast;
     }
 
     partial void OnSearchQueryChanged(string value) => RefreshList();
     partial void OnSelectedCategoryFilterChanged(string value) => RefreshList();
     partial void OnSelectedSortIndexChanged(int value) => RefreshList();
+
     partial void OnDetailCategoryChanged(string value)
     {
-        if (_suppressCategorySave || SelectedApp is null || string.IsNullOrWhiteSpace(value)) return;
-        if (string.Equals(SelectedApp.Category, value, StringComparison.OrdinalIgnoreCase)) return;
+        if (_suppressCategorySave || _isSyncingList || SelectedApp is null || string.IsNullOrWhiteSpace(value)) return;
+        var normalized = AppCategories.Normalize(value);
+        if (string.Equals(SelectedApp.Category, normalized, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(SelectedApp.CategorySource, CategorySources.Manual, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         var appId = SelectedApp.ApplicationId;
         var appName = SelectedApp.DisplayName;
-        _repository.SetApplicationCategory(appId, value);
-        _notifyToast?.Invoke($"Categorized {appName} as {value}");
-        RefreshList();
+        _repository.SetApplicationCategory(appId, normalized, CategorySources.Manual);
+        SelectedApp.Category = normalized;
+        SelectedApp.CategorySource = CategorySources.Manual;
+        DetailCategorySource = CategorySources.Manual;
+        DetailCategoryStatus = "Saved manually (won't be overwritten automatically)";
+        _onCategoryChanged?.Invoke();
+        _notifyToast?.Invoke($"Categorized {appName} as {normalized}");
+
+        // Only re-filter list if an active category filter might exclude the updated row
+        if (!string.Equals(SelectedCategoryFilter, "All Categories", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(SelectedCategoryFilter, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshList();
+        }
     }
+
     partial void OnStartDateChanged(DateTime value)
     {
         if (SelectedDatePresetIndex == 5) RefreshList();
@@ -131,6 +160,8 @@ public partial class AppHistoryViewModel : ObservableObject
 
     partial void OnSelectedAppChanged(AppUsageRowVm? value)
     {
+        if (_isSyncingList) return;
+        DetailCategoryStatus = string.Empty;
         LoadSelectedAppDetail(value);
     }
 
@@ -149,6 +180,111 @@ public partial class AppHistoryViewModel : ObservableObject
         if (SelectedApp is not null)
         {
             _onSetLimitForApp?.Invoke(SelectedApp.ApplicationId);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DetectSelectedAppCategoryAsync()
+    {
+        if (SelectedApp is null || _categoryApiService is null || IsCategorizing) return;
+
+        var app = SelectedApp;
+        IsCategorizing = true;
+        DetailCategoryStatus = $"Looking up {app.DisplayName} via online API...";
+        try
+        {
+            var result = await _categoryApiService.ResolveAndApplyForApplicationAsync(app.ApplicationId, forceRefresh: true);
+            if (result.Resolved && !string.IsNullOrWhiteSpace(result.Category))
+            {
+                var source = string.Equals(result.Provider, "Local Rules", StringComparison.OrdinalIgnoreCase)
+                    ? CategorySources.Auto
+                    : CategorySources.Api;
+                app.Category = result.Category;
+                app.CategorySource = source;
+
+                if (SelectedApp?.ApplicationId == app.ApplicationId)
+                {
+                    SetDetailCategorySilently(result.Category, source);
+                    DetailCategoryStatus = $"Detected {result.Category} via {result.Provider}";
+                }
+
+                _onCategoryChanged?.Invoke();
+                _notifyToast?.Invoke($"{app.DisplayName} → {result.Category} ({result.Provider})");
+
+                if (!string.Equals(SelectedCategoryFilter, "All Categories", StringComparison.OrdinalIgnoreCase))
+                {
+                    RefreshList();
+                }
+            }
+            else if (result.HadNetworkError)
+            {
+                if (SelectedApp?.ApplicationId == app.ApplicationId)
+                {
+                    DetailCategoryStatus = "Online lookup unavailable — check your internet connection";
+                }
+                _notifyToast?.Invoke("Online lookup unavailable — check your internet connection");
+            }
+            else
+            {
+                if (SelectedApp?.ApplicationId == app.ApplicationId)
+                {
+                    DetailCategoryStatus = "No online match found — choose a category manually";
+                }
+                _notifyToast?.Invoke($"No online category match found for {app.DisplayName}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("DetectSelectedAppCategoryAsync", ex);
+            if (SelectedApp?.ApplicationId == app.ApplicationId)
+            {
+                DetailCategoryStatus = "Online lookup unavailable — check your connection";
+            }
+            _notifyToast?.Invoke("Online category lookup failed");
+        }
+        finally
+        {
+            IsCategorizing = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AutoCategorizeAllAsync()
+    {
+        if (_categoryApiService is null || IsCategorizing) return;
+
+        IsCategorizing = true;
+        try
+        {
+            var summary = await _categoryApiService.CategorizeUncategorizedApplicationsAsync(forceRefresh: true);
+            _onCategoryChanged?.Invoke();
+            RefreshList();
+
+            if (summary.TotalUpdatedCount > 0)
+            {
+                _notifyToast?.Invoke($"Categorized {summary.TotalUpdatedCount} app(s) ({summary.LocalUpdatedCount} local, {summary.ApiUpdatedCount} via API)");
+            }
+            else if (summary.CheckedCount == 0)
+            {
+                _notifyToast?.Invoke("All applications are already categorized");
+            }
+            else if (summary.NetworkErrorCount > 0)
+            {
+                _notifyToast?.Invoke("Online lookup unavailable — check your internet connection");
+            }
+            else
+            {
+                _notifyToast?.Invoke($"Checked {summary.CheckedCount} uncategorized app(s) — no new online matches");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("AutoCategorizeAllAsync", ex);
+            _notifyToast?.Invoke("Auto-categorization failed — check your internet connection");
+        }
+        finally
+        {
+            IsCategorizing = false;
         }
     }
 
@@ -180,6 +316,7 @@ public partial class AppHistoryViewModel : ObservableObject
     public void FocusApplication(long applicationId)
     {
         SearchQuery = string.Empty;
+        SelectedCategoryFilter = "All Categories";
         if (SelectedDatePresetIndex != 2 && SelectedDatePresetIndex != 0)
         {
             SelectedDatePresetIndex = 2;
@@ -193,6 +330,20 @@ public partial class AppHistoryViewModel : ObservableObject
         if (match is not null)
         {
             SelectedApp = match;
+        }
+    }
+
+    public void FocusCategory(string category)
+    {
+        SearchQuery = string.Empty;
+        var normalized = AppCategories.Normalize(category);
+        if (string.Equals(SelectedCategoryFilter, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshList();
+        }
+        else
+        {
+            SelectedCategoryFilter = normalized;
         }
     }
 
@@ -219,35 +370,116 @@ public partial class AppHistoryViewModel : ObservableObject
         var previouslySelectedId = SelectedApp?.ApplicationId;
         var items = _analytics.GetApplicationUsageRange(s, e, SearchQuery, sort, SelectedCategoryFilter);
 
-        Applications.Clear();
-        int rank = 1;
-        AppUsageRowVm? reselect = null;
-        foreach (var item in items)
+        // Sync Applications collection IN-PLACE so background 5s refreshes never clear selection
+        // or forcibly close the Category ComboBox dropdown while the user is choosing a category!
+        _isSyncingList = true;
+        try
         {
-            var row = new AppUsageRowVm
+            var existingById = Applications.ToDictionary(a => a.ApplicationId);
+            var targetIds = new HashSet<long>(items.Select(i => i.ApplicationId));
+
+            // Remove rows that are no longer in the filtered list
+            for (var i = Applications.Count - 1; i >= 0; i--)
             {
-                ApplicationId = item.ApplicationId,
-                Rank = rank++,
-                DisplayName = item.DisplayName,
-                ExecutableName = item.ExecutableName,
-                ExecutablePath = item.ExecutablePath,
-                Category = item.Category,
-                TotalDuration = item.TotalDuration,
-                SessionCount = item.SessionCount,
-                Percentage = item.PercentageOfActive,
-                ActiveDaysCount = item.ActiveDaysCount,
-                FirstUsedDisplay = item.FirstUsedLocal?.ToString("MMM d, HH:mm") ?? "—",
-                LastUsedDisplay = item.LastUsedLocal?.ToString("MMM d, HH:mm") ?? "—"
-            };
-            Applications.Add(row);
-            if (previouslySelectedId.HasValue && row.ApplicationId == previouslySelectedId.Value)
+                if (!targetIds.Contains(Applications[i].ApplicationId))
+                {
+                    Applications.RemoveAt(i);
+                }
+            }
+
+            // Update existing rows in-place and place them in sorted order
+            for (var targetIndex = 0; targetIndex < items.Count; targetIndex++)
             {
-                reselect = row;
+                var item = items[targetIndex];
+                if (existingById.TryGetValue(item.ApplicationId, out var row))
+                {
+                    UpdateRowInPlace(row, item, targetIndex + 1);
+                    var currentIndex = Applications.IndexOf(row);
+                    if (currentIndex >= 0 && currentIndex != targetIndex)
+                    {
+                        Applications.Move(currentIndex, targetIndex);
+                    }
+                }
+                else
+                {
+                    var created = CreateRowVm(item, targetIndex + 1);
+                    if (targetIndex < Applications.Count)
+                    {
+                        Applications.Insert(targetIndex, created);
+                    }
+                    else
+                    {
+                        Applications.Add(created);
+                    }
+                }
+            }
+
+            HasApplications = Applications.Count > 0;
+            var reselect = previouslySelectedId.HasValue
+                ? Applications.FirstOrDefault(a => a.ApplicationId == previouslySelectedId.Value)
+                : null;
+            var nextSelected = reselect ?? Applications.FirstOrDefault();
+
+            var selectionChanged = !ReferenceEquals(SelectedApp, nextSelected);
+            if (selectionChanged)
+            {
+                SelectedApp = nextSelected;
+                DetailCategoryStatus = string.Empty;
             }
         }
+        finally
+        {
+            _isSyncingList = false;
+        }
 
-        HasApplications = Applications.Count > 0;
-        SelectedApp = reselect ?? Applications.FirstOrDefault();
+        LoadSelectedAppDetail(SelectedApp);
+    }
+
+    private static AppUsageRowVm CreateRowVm(ApplicationUsageSummary item, int rank) => new()
+    {
+        ApplicationId = item.ApplicationId,
+        Rank = rank,
+        DisplayName = item.DisplayName,
+        ExecutableName = item.ExecutableName,
+        ExecutablePath = item.ExecutablePath,
+        Category = item.Category,
+        CategorySource = item.CategorySource,
+        TotalDuration = item.TotalDuration,
+        SessionCount = item.SessionCount,
+        Percentage = item.PercentageOfActive,
+        ActiveDaysCount = item.ActiveDaysCount,
+        FirstUsedDisplay = item.FirstUsedLocal?.ToString("MMM d, HH:mm") ?? "—",
+        LastUsedDisplay = item.LastUsedLocal?.ToString("MMM d, HH:mm") ?? "—"
+    };
+
+    private static void UpdateRowInPlace(AppUsageRowVm row, ApplicationUsageSummary item, int rank)
+    {
+        row.Rank = rank;
+        row.DisplayName = item.DisplayName;
+        row.ExecutableName = item.ExecutableName;
+        row.ExecutablePath = item.ExecutablePath;
+        row.Category = item.Category;
+        row.CategorySource = item.CategorySource;
+        row.TotalDuration = item.TotalDuration;
+        row.SessionCount = item.SessionCount;
+        row.Percentage = item.PercentageOfActive;
+        row.ActiveDaysCount = item.ActiveDaysCount;
+        row.FirstUsedDisplay = item.FirstUsedLocal?.ToString("MMM d, HH:mm") ?? "—";
+        row.LastUsedDisplay = item.LastUsedLocal?.ToString("MMM d, HH:mm") ?? "—";
+    }
+
+    private void SetDetailCategorySilently(string category, string source)
+    {
+        _suppressCategorySave = true;
+        try
+        {
+            DetailCategory = AppCategories.Normalize(category);
+            DetailCategorySource = CategorySources.Normalize(source);
+        }
+        finally
+        {
+            _suppressCategorySave = false;
+        }
     }
 
     private void LoadSelectedAppDetail(AppUsageRowVm? app)
@@ -257,6 +489,8 @@ public partial class AppHistoryViewModel : ObservableObject
             HasSelectedApp = false;
             DetailAppName = "Select an application";
             DetailExecutable = string.Empty;
+            SetDetailCategorySilently(AppCategories.Other, CategorySources.Auto);
+            DetailCategoryStatus = string.Empty;
             RecentSessions.Clear();
             DetailSeries = [];
             return;
@@ -271,9 +505,7 @@ public partial class AppHistoryViewModel : ObservableObject
 
         DetailAppName = app.DisplayName;
         DetailExecutable = app.ExecutableName;
-        _suppressCategorySave = true;
-        DetailCategory = app.Category;
-        _suppressCategorySave = false;
+        SetDetailCategorySilently(app.Category, app.CategorySource);
         DetailTotalDuration = app.DurationDisplay;
         DetailDailyAverage = AnalyticsService.FormatDuration(report.DailyAverage);
         DetailSessions = app.SessionCount.ToString();

@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using ScreenTime.App.Services;
 using ScreenTime.Core.Models;
 using ScreenTime.Core.Services;
@@ -6,28 +7,42 @@ using ScreenTime.Core.Tracking;
 
 namespace ScreenTime.App.ViewModels;
 
-public sealed class AppUsageRowVm
+public sealed partial class AppUsageRowVm : ObservableObject
 {
     public long ApplicationId { get; init; }
-    public int Rank { get; init; }
-    public string DisplayName { get; init; } = string.Empty;
-    public string ExecutableName { get; init; } = string.Empty;
-    public string? ExecutablePath { get; init; }
-    public string Category { get; init; } = AppCategories.Other;
+
+    [ObservableProperty] private int _rank;
+    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty] private string _executableName = string.Empty;
+    [ObservableProperty] private string? _executablePath;
+    [ObservableProperty] private string _category = AppCategories.Other;
+    [ObservableProperty] private string _categorySource = CategorySources.Auto;
+    [ObservableProperty] private TimeSpan _totalDuration;
+    [ObservableProperty] private int _sessionCount;
+    [ObservableProperty] private double _percentage;
+    [ObservableProperty] private int _activeDaysCount;
+    [ObservableProperty] private string _firstUsedDisplay = "—";
+    [ObservableProperty] private string _lastUsedDisplay = "—";
+    [ObservableProperty] private string _accentHex = "#38BDF8";
+
     public string CategoryColorHex => AppCategories.GetColorHex(Category);
     public ImageSource? Icon => AppIconCache.GetIcon(ExecutablePath);
     public bool HasIcon => Icon is not null;
     public string Monogram => string.IsNullOrWhiteSpace(DisplayName) ? "?" : DisplayName[..1].ToUpperInvariant();
-    public TimeSpan TotalDuration { get; init; }
     public string DurationDisplay => AnalyticsService.FormatDuration(TotalDuration);
-    public int SessionCount { get; init; }
     public string SessionsDisplay => SessionCount == 1 ? "1 session" : $"{SessionCount} sessions";
-    public double Percentage { get; init; }
     public string PercentageDisplay => $"{Percentage:0.0}%";
-    public int ActiveDaysCount { get; init; }
-    public string FirstUsedDisplay { get; init; } = "—";
-    public string LastUsedDisplay { get; init; } = "—";
-    public string AccentHex { get; init; } = "#38BDF8";
+
+    partial void OnDisplayNameChanged(string value) => OnPropertyChanged(nameof(Monogram));
+    partial void OnExecutablePathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(HasIcon));
+    }
+    partial void OnCategoryChanged(string value) => OnPropertyChanged(nameof(CategoryColorHex));
+    partial void OnTotalDurationChanged(TimeSpan value) => OnPropertyChanged(nameof(DurationDisplay));
+    partial void OnSessionCountChanged(int value) => OnPropertyChanged(nameof(SessionsDisplay));
+    partial void OnPercentageChanged(double value) => OnPropertyChanged(nameof(PercentageDisplay));
 }
 
 public sealed class GoalProgressRowVm
