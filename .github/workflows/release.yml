@@ -65,13 +65,21 @@ jobs:
           $zipPath = "dist/release/ScreenTime-$version-win-x64.zip"
           Compress-Archive -Path "dist/publish/win-x64/*" -DestinationPath $zipPath -CompressionLevel Optimal
 
-          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
-          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            $iscc = Get-Item "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
+          $isccPath = if ($isccCmd) {
+            $isccCmd.Source
+          } elseif (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") {
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          } else {
+            $null
           }
-          if ($iscc) {
-            & $iscc.FullName /DMyAppVersion=$version installer/ScreenTime.iss
-            Copy-Item "dist/installer/ScreenTime-Setup-$version-win-x64.exe" "dist/release/" -Force
+          if ($isccPath) {
+            & $isccPath "/DMyAppVersion=$version" "installer/ScreenTime.iss"
+            if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+            $setupExe = "dist/installer/ScreenTime-Setup-$version-win-x64.exe"
+            if (Test-Path $setupExe) {
+              Copy-Item $setupExe "dist/release/" -Force
+            }
           }
 
           $checksumLines = Get-ChildItem "dist/release/*" -File | Sort-Object Name | ForEach-Object {
